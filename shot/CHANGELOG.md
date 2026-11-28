@@ -1,5 +1,11 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.6.0
+
+- Editor: Accept (Y, ✓) and Refuse (W, ✗) tools: one click places a round badge,
+  green with a white check or red with a white cross, sized like a number badge
+  (Thin/Medium/Thick). Move, recolor, delete, undo and resize like other marks.
+
 ## 2.5.0
 
 - ⌘⇧F: Bring Shots to Front: all open editor windows in front of other apps

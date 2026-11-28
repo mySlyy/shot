@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 // (undoable) and flattened into the PNG on save/copy.
 
 enum Tool: Int, CaseIterable {
-    case move, arrow, rect, ellipse, highlight, text, number, pixelate, blur, crop
+    case move, arrow, rect, ellipse, highlight, text, number, check, cross, pixelate, blur, crop
 
     private var info: (title: String, symbol: String, key: String) {
         switch self {
@@ -17,6 +17,8 @@ enum Tool: Int, CaseIterable {
         case .highlight: return ("Highlight (H)", "highlighter", "h")
         case .text: return ("Text (T)", "textformat", "t")
         case .number: return ("Number (N)", "number", "n")
+        case .check: return ("Accept ✓ (Y)", "checkmark", "y")
+        case .cross: return ("Refuse ✗ (W)", "xmark", "w")
         case .pixelate: return ("Pixelate (X)", "square.grid.3x3.fill", "x")
         case .blur: return ("Blur (B)", "drop.halffull", "b")
         case .crop: return ("Crop (C)", "crop", "c")
@@ -28,6 +30,20 @@ enum Tool: Int, CaseIterable {
     var key: String { info.key }
 }
 
+/// Check (accept) or cross (refuse) symbol on a round badge.
+enum Stamp {
+    case check, cross
+
+    /// Placed in this color (recolorable like any mark): green / red, dark enough for a white symbol
+    /// (WCAG AA large text: #219640 3.8:1, #E5372C 4.3:1).
+    var color: NSColor {
+        switch self {
+        case .check: return NSColor(srgbRed: 0x21 / 255, green: 0x96 / 255, blue: 0x40 / 255, alpha: 1)
+        case .cross: return NSColor(srgbRed: 0xE5 / 255, green: 0x37 / 255, blue: 0x2C / 255, alpha: 1)
+        }
+    }
+}
+
 struct Mark {
     enum Kind {
         case arrow(CGPoint, CGPoint)
@@ -37,6 +53,8 @@ struct Mark {
         case text(CGPoint, String)
         /// Numbered badge (Number tool): center, number shown.
         case number(CGPoint, Int)
+        /// Accept/refuse badge (Check/Cross tools): center, symbol. Round like a one-digit number.
+        case stamp(CGPoint, Stamp)
         case pixelate(CGRect)
         case blur(CGRect)
     }
@@ -66,6 +84,7 @@ struct Mark {
         case .highlight(let q): m.kind = .highlight(r(q))
         case .text(let q, let t): m.kind = .text(p(q), t)
         case .number(let q, let n): m.kind = .number(p(q), n)
+        case .stamp(let q, let st): m.kind = .stamp(p(q), st)
         case .pixelate(let q): m.kind = .pixelate(r(q))
         case .blur(let q): m.kind = .blur(r(q))
         }
@@ -82,6 +101,7 @@ struct Mark {
         case .highlight(let r): m.kind = .highlight(r.offsetBy(dx: dx, dy: dy))
         case .text(let p, let s): m.kind = .text(o(p), s)
         case .number(let p, let n): m.kind = .number(o(p), n)
+        case .stamp(let p, let st): m.kind = .stamp(o(p), st)
         case .pixelate(let r): m.kind = .pixelate(r.offsetBy(dx: dx, dy: dy))
         case .blur(let r): m.kind = .blur(r.offsetBy(dx: dx, dy: dy))
         }
@@ -107,7 +127,7 @@ struct Mark {
             return abs(d - 1) * min(rx, ry) <= tol
         case .highlight(let r), .pixelate(let r), .blur(let r):
             return r.insetBy(dx: -tol, dy: -tol).contains(p)
-        case .text, .number:
+        case .text, .number, .stamp:
             return bounds.insetBy(dx: -4, dy: -4).contains(p)
         }
     }
@@ -121,6 +141,8 @@ struct Mark {
             return CGRect(origin: at, size: size)
         case .number(let center, let n):
             return EditorCanvas.badge(n, at: center, size: fontSize).rect
+        case .stamp(let center, _):
+            return EditorCanvas.stampRect(at: center, size: fontSize)
         }
     }
 
@@ -129,7 +151,7 @@ struct Mark {
         case .arrow(let a, let b): return hypot(b.x - a.x, b.y - a.y) > 4
         case .rect(let r), .ellipse(let r), .highlight(let r), .pixelate(let r), .blur(let r): return r.width > 3 && r.height > 3
         case .text(_, let s): return !s.isEmpty
-        case .number: return true
+        case .number, .stamp: return true
         }
     }
 }
@@ -257,6 +279,24 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         return (rect, text, font, textWidth, center.y - font.capHeight / 2)
     }
 
+    /// Check/cross badge: a circle as tall as a number badge.
+    nonisolated static func stampRect(at center: CGPoint, size: CGFloat) -> CGRect {
+        let d = ceil(size * 0.72 * 1.6)
+        return CGRect(x: center.x - d / 2, y: center.y - d / 2, width: d, height: d)
+    }
+
+    /// Filled badge (number, check, cross) with a soft shadow that lifts it off similar backgrounds.
+    private func fillBadge(_ rect: CGRect, _ m: Mark) {
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.45)
+        shadow.shadowBlurRadius = 3 * m.scale
+        shadow.shadowOffset = NSSize(width: 0, height: -m.scale)
+        shadow.set()
+        NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
     /// Next number for the Number tool: one above the highest on the shot (1 on a fresh shot), so a
     /// deleted or moved badge never causes a duplicate. Undo brings the count back with the marks.
     private var nextNumber: Int {
@@ -306,16 +346,30 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         case .number(let center, let n):
             // Rounded badge in the mark color; the digit black or white by WCAG contrast (Contrast.swift).
             let b = Self.badge(n, at: center, size: m.fontSize)
-            NSGraphicsContext.saveGraphicsState()
-            let shadow = NSShadow() // lifts the badge off backgrounds of a similar color
-            shadow.shadowColor = NSColor.black.withAlphaComponent(0.45)
-            shadow.shadowBlurRadius = 3 * m.scale
-            shadow.shadowOffset = NSSize(width: 0, height: -m.scale)
-            shadow.set()
-            NSBezierPath(roundedRect: b.rect, xRadius: b.rect.height / 2, yRadius: b.rect.height / 2).fill()
-            NSGraphicsContext.restoreGraphicsState()
+            fillBadge(b.rect, m)
             (b.text as NSString).draw(with: CGRect(x: b.rect.midX - b.textWidth / 2, y: b.baseline, width: b.textWidth, height: 0),
                                       options: [], attributes: [.font: b.font, .foregroundColor: m.color.contrastingTextColor])
+        case .stamp(let center, let stamp):
+            // Round badge in the mark color, symbol stroked black or white by WCAG contrast (as numbers).
+            let r = Self.stampRect(at: center, size: m.fontSize)
+            fillBadge(r, m)
+            let u = r.width / 2 // symbol in units of the radius, y up
+            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.midX + x * u, y: r.midY + y * u) }
+            let symbol = NSBezierPath()
+            switch stamp {
+            case .check:
+                symbol.move(to: at(-0.45, 0.02))
+                symbol.line(to: at(-0.14, -0.30))
+                symbol.line(to: at(0.44, 0.32))
+            case .cross:
+                symbol.move(to: at(-0.32, -0.32)); symbol.line(to: at(0.32, 0.32))
+                symbol.move(to: at(-0.32, 0.32)); symbol.line(to: at(0.32, -0.32))
+            }
+            symbol.lineWidth = u * 0.24
+            symbol.lineCapStyle = .round
+            symbol.lineJoinStyle = .round
+            m.color.contrastingTextColor.setStroke()
+            symbol.stroke()
         case .pixelate(let r):
             replace(r, with: pixelated, in: full)
         case .blur(let r):
@@ -497,6 +551,12 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
             commit { marks.append(mark) }
             return
         }
+        if tool == .check || tool == .cross { // one click places the badge, always green ✓ / red ✗
+            let stamp: Stamp = tool == .check ? .check : .cross
+            let mark = Mark(kind: .stamp(start, stamp), color: stamp.color, width: lineWidth)
+            commit { marks.append(mark) }
+            return
+        }
         if tool == .text {
             textScale = 1
             openTextField(text: "", at: CGPoint(x: start.x - 3, y: start.y - Self.fieldHeight(textSize) / 2))
@@ -519,7 +579,7 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         case .pixelate: draft = Mark(kind: .pixelate(r), color: color, width: lineWidth)
         case .blur: draft = Mark(kind: .blur(r), color: color, width: lineWidth)
         case .crop: draftCrop = r
-        case .move, .text, .number: break
+        case .move, .text, .number, .check, .cross: break
         }
         needsDisplay = true
     }
