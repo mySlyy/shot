@@ -1,5 +1,10 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.6.1
+
+- Editor: Text tool: ⇧↩ (or ⌥↩) starts a new line, for long sentences; ↩ places
+  the text as before. The field grows with the lines; edit, move, resize as before.
+
 ## 2.6.0
 
 - Editor: Accept (Y, ✓) and Refuse (W, ✗) tools: one click places a round badge,
