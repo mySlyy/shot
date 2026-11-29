@@ -634,12 +634,17 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
     /// Font size of the text being typed.
     private var textSize: CGFloat { Self.fontSize(lineWidth) * textScale }
 
-    nonisolated static func fieldHeight(_ size: CGFloat) -> CGFloat { ceil(size * 1.4) }
+    /// Field height for `lines` lines (⇧↩ adds one): one line padded to 1.4 × size, plus a line height per extra line.
+    nonisolated static func fieldHeight(_ size: CGFloat, lines: Int = 1) -> CGFloat {
+        ceil(size * 1.4) + CGFloat(max(0, lines - 1)) * lineHeight(size)
+    }
+    nonisolated static func lineCount(_ s: String) -> Int { s.split(separator: "\n", omittingEmptySubsequences: false).count }
     nonisolated static func lineHeight(_ size: CGFloat) -> CGFloat { NSLayoutManager().defaultLineHeight(for: .boldSystemFont(ofSize: size)) }
 
     private func openTextField(text: String, at origin: CGPoint) {
         let size = textSize
-        let field = NSTextField(frame: NSRect(x: origin.x, y: origin.y, width: max(120, size * 6), height: Self.fieldHeight(size)))
+        let h = Self.fieldHeight(size, lines: Self.lineCount(text))
+        let field = NSTextField(frame: NSRect(x: origin.x, y: origin.y, width: max(120, size * 6), height: h))
         field.stringValue = text
         field.font = NSFont.boldSystemFont(ofSize: size)
         field.textColor = color
@@ -648,8 +653,11 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         field.focusRingType = .exterior
         field.placeholderString = "Type text"
         field.delegate = self
-        field.cell?.isScrollable = true
+        // Multi-line: ⇧↩ inserts a line break (↩ still places the text); no wrapping, the field grows instead.
+        field.usesSingleLineMode = false
+        field.cell?.isScrollable = false
         field.cell?.wraps = false
+        field.lineBreakMode = .byClipping
         addSubview(field)
         textField = field
         textCancelled = false
@@ -666,6 +674,7 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         textScale = marks[i].scale
         editingIndex = i
         needsDisplay = true
+        // Text drawn from its bottom-left; the field's padding above/below is the same for any line count.
         let pad = (Self.fieldHeight(textSize) - Self.lineHeight(textSize)) / 2
         openTextField(text: s, at: CGPoint(x: at.x - 2, y: at.y - max(0, pad)))
     }
@@ -675,14 +684,20 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         guard let field = textField else { return }
         field.textColor = color
         field.font = NSFont.boldSystemFont(ofSize: textSize)
-        field.frame.size.height = Self.fieldHeight(textSize)
         fitTextField()
     }
 
+    /// Width to the longest line, height to the line count; the top edge stays put (view not flipped: lines grow down).
     private func fitTextField() {
         guard let field = textField, let font = field.font else { return }
-        let w = (field.stringValue as NSString).size(withAttributes: [.font: font]).width + 24
+        let text = field.currentEditor()?.string ?? field.stringValue
+        let w = (text as NSString).size(withAttributes: [.font: font]).width + 24
         field.frame.size.width = min(max(120, w), max(120, bounds.width - field.frame.minX))
+        let h = Self.fieldHeight(textSize, lines: Self.lineCount(text))
+        if h != field.frame.height {
+            let top = field.frame.maxY
+            field.frame = NSRect(x: field.frame.minX, y: top - h, width: field.frame.width, height: h)
+        }
     }
 
     /// End text entry (places the text unless cancelled); used before save/copy.
@@ -696,6 +711,11 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         if selector == #selector(NSResponder.cancelOperation(_:)) {
             textCancelled = true
             window?.makeFirstResponder(self)
+            return true
+        }
+        // ⇧↩ (and ⌥↩): line break. ↩: place the text.
+        if selector == #selector(NSResponder.insertNewline(_:)), NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
+            textView.insertNewlineIgnoringFieldEditor(nil)
             return true
         }
         if selector == #selector(NSResponder.insertNewline(_:)) {
@@ -715,8 +735,11 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         field.removeFromSuperview()
         needsDisplay = true
         if textCancelled { return }
-        // Same spot as typed: text field inset 2 pt, line box vertically centered.
-        let at = CGPoint(x: frame.minX + 2, y: frame.minY + max(0, (frame.height - Self.lineHeight(textSize)) / 2))
+        // Same spot as typed: text field inset 2 pt; the text block hangs from the field's top padding
+        // (trimmed trailing line breaks don't shift it).
+        let line = Self.lineHeight(textSize)
+        let pad = max(0, (Self.fieldHeight(textSize) - line) / 2)
+        let at = CGPoint(x: frame.minX + 2, y: frame.maxY - pad - line * CGFloat(Self.lineCount(text)))
         let mark = Mark(kind: .text(at, text), color: color, width: lineWidth, scale: textScale)
         if let i = editing, marks.indices.contains(i) {
             selected = text.isEmpty ? nil : i
