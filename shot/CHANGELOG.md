@@ -1,5 +1,10 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.6.2
+
+- Editor: the color button is a menu of Apple's 12 system colors (red ... brown),
+  no color panel any more. Fixed sRGB values, so marks look the same in dark mode.
+
 ## 2.6.1
 
 - Editor: Text tool: ⇧↩ (or ⌥↩) starts a new line, for long sentences; ↩ places
