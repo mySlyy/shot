@@ -30,7 +30,7 @@ artifacts. Downloads: `https://github.com/mySlyy/shot/releases/download/slyy-sho
 
 ## .NET runtime (REL-05)
 
-`SlyyShot.exe` is framework-dependent (about 1 MB; self-contained was 65-70 MB). It needs the .NET 10
+`SlyyShot.exe` is framework-dependent (about 2 MB; self-contained was 65-70 MB). It needs the .NET 10
 Desktop Runtime of its architecture. CI step "Pin .NET 10 Desktop Runtime" takes the newest 10.0 patch from
 Microsoft's release metadata, checks SHA-512 and the Microsoft Authenticode signature, and passes URL +
 SHA-256 to ISCC (`/DDotnetUrl /DDotnetSha256 /DDotnetVersion`, required, the build fails without). Setup

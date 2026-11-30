@@ -34,7 +34,7 @@ Key without modifiers selects the tool. Default tool: Arrow.
 | ED-16 | Number | N | click places the next number (highest on the shot + 1) in a filled pill badge with shadow; digit black or white by WCAG contrast (ED-24) |
 | ED-17 | Accept ✓ | Y | click places a round badge, always green #219640, white/black check by contrast |
 | ED-18 | Refuse ✗ | W | click places a round badge, always red #E5372C |
-| ED-19 | Pixelate | X | drag; area replaced (not drawn over) by a pixelated copy of the shot, block = max(8, width / 100) px |
+| ED-19 | Pixelate | X | drag; area replaced (not drawn over) by a pixelated copy of the shot, block = max(8, width / 100) px. Hardened against depixelation: the shot is Gaussian-blurred first (σ = block), each block = average + random ±12/255 brightness jitter, so the original block averages are not recoverable |
 | ED-20 | Blur | B | drag; area replaced by a Gaussian-blurred copy, radius = max(12, width / 100) px, edges clamped |
 | ED-21 | Crop | C | drag a selection (outside dimmed, dashed border, min 4 × 4); Return applies (outside becomes transparent on screen, cut on save); undoable |
 

@@ -277,99 +277,20 @@ internal static class MarkRenderer
     }
 }
 
-/// <summary>Pixelate / blur copies of the whole shot (ED-19, ED-20), at its pixel size, edges clamped.</summary>
+/// <summary>Pixelate / blur copies of the whole shot (ED-19, ED-20), at its pixel size; pixel math in Core.Redaction.</summary>
 internal static class Filters
 {
-    /// <summary>Blocks of max(8, width / 100) px, each the average of its pixels.</summary>
     public static System.Windows.Media.Imaging.BitmapSource Pixelate(System.Windows.Media.Imaging.BitmapSource img)
     {
-        int w = img.PixelWidth, h = img.PixelHeight;
         var px = Images.Bgra(img);
-        var block = Math.Max(8, w / 100);
-        for (var by = 0; by < h; by += block)
-        for (var bx = 0; bx < w; bx += block)
-        {
-            int ex = Math.Min(bx + block, w), ey = Math.Min(by + block, h);
-            long b = 0, g = 0, r = 0, n = 0;
-            for (var y = by; y < ey; y++)
-            for (var x = bx; x < ex; x++)
-            {
-                var i = (y * w + x) * 4;
-                b += px[i]; g += px[i + 1]; r += px[i + 2]; n++;
-            }
-            for (var y = by; y < ey; y++)
-            for (var x = bx; x < ex; x++)
-            {
-                var i = (y * w + x) * 4;
-                px[i] = (byte)(b / n); px[i + 1] = (byte)(g / n); px[i + 2] = (byte)(r / n); px[i + 3] = 255;
-            }
-        }
-        return Images.FromBgra(px, w, h, img.DpiX, img.DpiY);
+        Core.Redaction.Pixelate(px, img.PixelWidth, img.PixelHeight, Random.Shared);
+        return Images.FromBgra(px, img.PixelWidth, img.PixelHeight, img.DpiX, img.DpiY);
     }
 
-    /// <summary>Strong Gaussian blur (σ = max(12, width / 100) px) as three box blurs: text underneath is unreadable.</summary>
     public static System.Windows.Media.Imaging.BitmapSource Blur(System.Windows.Media.Imaging.BitmapSource img)
     {
-        int w = img.PixelWidth, h = img.PixelHeight;
         var px = Images.Bgra(img);
-        var sigma = Math.Max(12, w / 100.0);
-        var tmp = new byte[px.Length];
-        foreach (var box in Boxes(sigma, 3))
-        {
-            var r = (box - 1) / 2;
-            BoxH(px, tmp, w, h, r);
-            BoxV(tmp, px, w, h, r);
-        }
-        for (var i = 3; i < px.Length; i += 4) px[i] = 255;
-        return Images.FromBgra(px, w, h, img.DpiX, img.DpiY);
-    }
-
-    /// <summary>Box sizes whose repeated application approximates a Gaussian of `sigma`.</summary>
-    private static int[] Boxes(double sigma, int n)
-    {
-        var wIdeal = Math.Sqrt(12 * sigma * sigma / n + 1);
-        var wl = (int)Math.Floor(wIdeal);
-        if (wl % 2 == 0) wl--;
-        var wu = wl + 2;
-        var mIdeal = (12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4.0 * wl - 4);
-        var m = (int)Math.Round(mIdeal);
-        var sizes = new int[n];
-        for (var i = 0; i < n; i++) sizes[i] = i < m ? wl : wu;
-        return sizes;
-    }
-
-    private static void BoxH(byte[] src, byte[] dst, int w, int h, int r)
-    {
-        var div = 2 * r + 1;
-        for (var y = 0; y < h; y++)
-        {
-            var row = y * w;
-            for (var c = 0; c < 3; c++)
-            {
-                long acc = 0;
-                for (var k = -r; k <= r; k++) acc += src[(row + Math.Clamp(k, 0, w - 1)) * 4 + c];
-                for (var x = 0; x < w; x++)
-                {
-                    dst[(row + x) * 4 + c] = (byte)(acc / div);
-                    acc += src[(row + Math.Min(x + r + 1, w - 1)) * 4 + c] - src[(row + Math.Max(x - r, 0)) * 4 + c];
-                }
-            }
-        }
-    }
-
-    private static void BoxV(byte[] src, byte[] dst, int w, int h, int r)
-    {
-        var div = 2 * r + 1;
-        for (var x = 0; x < w; x++)
-        for (var c = 0; c < 3; c++)
-        {
-            long acc = 0;
-            for (var k = -r; k <= r; k++) acc += src[(Math.Clamp(k, 0, h - 1) * w + x) * 4 + c];
-            for (var y = 0; y < h; y++)
-            {
-                dst[(y * w + x) * 4 + c] = (byte)(acc / div);
-                acc += src[(Math.Min(y + r + 1, h - 1) * w + x) * 4 + c] - src[(Math.Max(y - r, 0) * w + x) * 4 + c];
-            }
-        }
+        Core.Redaction.Blur(px, img.PixelWidth, img.PixelHeight, Core.Redaction.BlurSigma(img.PixelWidth));
+        return Images.FromBgra(px, img.PixelWidth, img.PixelHeight, img.DpiX, img.DpiY);
     }
 }

@@ -160,7 +160,14 @@ struct Mark {
 final class EditorCanvas: NSView, NSTextFieldDelegate {
     /// The shot; replaced by Resize Image (⇧⌘R).
     private(set) var image: NSImage
-    private var pixelated: NSImage?
+    /// Pixelated copy of the whole shot, made on first use of the Pixelate tool (outer nil = not made yet).
+    private var pixelCache: NSImage??
+    private var pixelated: NSImage? {
+        if let made = pixelCache { return made }
+        let p = Self.pixelate(image)
+        pixelCache = .some(p)
+        return p
+    }
     /// Blurred copy of the whole shot, made on first use of the Blur tool (outer nil = not made yet).
     private var blurCache: NSImage??
     private var blurred: NSImage? {
@@ -209,7 +216,6 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
 
     init(image: NSImage) {
         self.image = image
-        self.pixelated = Self.pixelate(image)
         super.init(frame: NSRect(origin: .zero, size: image.size))
         // Own layer: an applied crop clears the outside to transparent here, not in the stage below.
         wantsLayer = true
@@ -392,11 +398,49 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         NSGraphicsContext.restoreGraphicsState()
     }
 
+    /// Pixelate (spec ED-19), hardened against depixelation: blurred first (σ = block size, so a block mixes in its
+    /// neighbours), then each block gets its average plus a random ±12/255 brightness jitter. The original block
+    /// averages, which depixelation tools match against rendered text, are not in the output. Blocks max(8, width / 100) px.
+    /// Same algorithm as win/ (Core/Redaction.cs).
     private static func pixelate(_ image: NSImage) -> NSImage? {
-        filtered(image, "CIPixellate") { filter, width in
-            filter.setValue(max(8, width / 100), forKey: kCIInputScaleKey)
-            filter.setValue(CIVector(x: 0, y: 0), forKey: kCIInputCenterKey)
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let w = cg.width, h = cg.height
+        let block = max(8, w / 100)
+        guard let blurred = filteredCG(cg, "CIGaussianBlur", { filter, _ in
+            filter.setValue(CGFloat(block), forKey: kCIInputRadiusKey)
+        }) else { return nil }
+        // RGBA8 in the shot's own RGB space (P3 stays P3); gray / indexed sources fall back to sRGB.
+        let space = (cg.colorSpace?.model == .rgb ? cg.colorSpace : nil) ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = ctx.data else { return nil }
+        ctx.draw(blurred, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let px = data.bindMemory(to: UInt8.self, capacity: w * h * 4)
+        var rng = SystemRandomNumberGenerator()
+        for by in stride(from: 0, to: h, by: block) {
+            for bx in stride(from: 0, to: w, by: block) {
+                let ex = min(bx + block, w), ey = min(by + block, h)
+                var r = 0, g = 0, b = 0
+                for y in by..<ey {
+                    for x in bx..<ex {
+                        let i = (y * w + x) * 4
+                        r += Int(px[i]); g += Int(px[i + 1]); b += Int(px[i + 2])
+                    }
+                }
+                let n = (ex - bx) * (ey - by)
+                let j = Int.random(in: -12...12, using: &rng) // one brightness jitter per block: no colour speckle
+                func jittered(_ sum: Int) -> UInt8 { UInt8(min(255, max(0, sum / n + j))) }
+                let (jr, jg, jb) = (jittered(r), jittered(g), jittered(b))
+                for y in by..<ey {
+                    for x in bx..<ex {
+                        let i = (y * w + x) * 4
+                        px[i] = jr; px[i + 1] = jg; px[i + 2] = jb; px[i + 3] = 255
+                    }
+                }
+            }
         }
+        guard let out = ctx.makeImage() else { return nil }
+        return NSImage(cgImage: out, size: image.size)
     }
 
     /// Strong Gaussian blur (radius ~1% of the shot width, at least 12 px): text underneath is unreadable.
@@ -410,13 +454,17 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
     /// does not fade to transparent.
     private static func filtered(_ image: NSImage, _ name: String, _ configure: (CIFilter, CGFloat) -> Void) -> NSImage? {
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-              let filter = CIFilter(name: name) else { return nil }
+              let result = filteredCG(cg, name, configure) else { return nil }
+        return NSImage(cgImage: result, size: image.size)
+    }
+
+    private static func filteredCG(_ cg: CGImage, _ name: String, _ configure: (CIFilter, CGFloat) -> Void) -> CGImage? {
+        guard let filter = CIFilter(name: name) else { return nil }
         let input = CIImage(cgImage: cg)
         filter.setValue(input.clampedToExtent(), forKey: kCIInputImageKey)
         configure(filter, CGFloat(cg.width))
-        guard let output = filter.outputImage?.cropped(to: input.extent),
-              let result = CIContext().createCGImage(output, from: input.extent) else { return nil }
-        return NSImage(cgImage: result, size: image.size)
+        guard let output = filter.outputImage?.cropped(to: input.extent) else { return nil }
+        return CIContext().createCGImage(output, from: input.extent)
     }
 
     // MARK: Editing
@@ -475,7 +523,7 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
     /// Swap the shot: filtered copies follow, the view takes the new point size.
     private func setImage(_ new: NSImage) {
         image = new
-        pixelated = Self.pixelate(new)
+        pixelCache = nil
         blurCache = nil
         setFrameSize(new.size)
         onSizeChange?()

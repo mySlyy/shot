@@ -1,6 +1,6 @@
 name: Slyy Shot for Windows
 
-# Builds win/ on Windows: tests, framework-dependent single-file SlyyShot.exe for x64 and arm64 (about 1 MB,
+# Builds win/ on Windows: tests, framework-dependent single-file SlyyShot.exe for x64 and arm64 (about 2 MB,
 # needs the .NET 10 Desktop Runtime), Inno Setup installers SlyyShot-Setup-<version>-<arch>.exe + SHA256SUMS.
 # The installer installs the runtime when missing: CI pins the newest .NET 10 Desktop Runtime, verifies it
 # (Microsoft SHA-512 + Authenticode "Microsoft Corporation") and bakes URL + SHA-256 into the installer, which

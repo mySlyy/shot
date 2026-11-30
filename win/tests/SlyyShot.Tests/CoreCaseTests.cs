@@ -167,3 +167,74 @@ public class SignerPinTests
     public void Pin(string id, string subject, string issuer, bool expect) =>
         Assert.True(expect == SignerPin.IsPinned(Dn(subject), Dn(issuer)), id);
 }
+
+/// <summary>T-CORE-11x: redaction (ED-19, ED-20).</summary>
+public class RedactionTests
+{
+    private const int W = 64, H = 32; // block 8 px
+
+    /// <summary>Black background with white "text" strokes in the left half.</summary>
+    private static byte[] Sample()
+    {
+        var px = new byte[W * H * 4];
+        for (var i = 3; i < px.Length; i += 4) px[i] = 255;
+        for (var y = 10; y < 22; y++)
+        for (var x = 4; x < 30; x += 3)
+        {
+            var i = (y * W + x) * 4;
+            px[i] = px[i + 1] = px[i + 2] = 255;
+        }
+        return px;
+    }
+
+    private static byte At(byte[] px, int x, int y, int c = 0) => px[(y * W + x) * 4 + c];
+
+    [Fact] // T-CORE-110: every block is one colour, opaque
+    public void BlocksAreUniform()
+    {
+        var px = Sample();
+        Redaction.Pixelate(px, W, H, new Random(1));
+        for (var by = 0; by < H; by += 8)
+        for (var bx = 0; bx < W; bx += 8)
+        for (var y = by; y < by + 8; y++)
+        for (var x = bx; x < bx + 8; x++)
+        {
+            for (var c = 0; c < 3; c++) Assert.Equal(At(px, bx, by, c), At(px, x, y, c));
+            Assert.Equal(255, At(px, x, y, 3));
+        }
+    }
+
+    /// <summary>Random whose Next(min, max) is always the midpoint: zero jitter, isolates the blur.</summary>
+    private sealed class ZeroJitter : Random
+    {
+        public override int Next(int minValue, int maxValue) => (minValue + maxValue - 1) / 2;
+    }
+
+    [Fact] // T-CORE-111: blurred first: content leaks into a neighbouring block whose plain average is black
+    public void NeighbourBlocksMix()
+    {
+        var px = Sample();
+        Redaction.Pixelate(px, W, H, new ZeroJitter());
+        // Block (32..39, 8..15) holds no white pixel: plain pixelation leaves it 0, the blurred one does not.
+        Assert.True(At(px, 32, 8) > 0, $"got {At(px, 32, 8)}");
+    }
+
+    [Fact] // T-CORE-112: jitter: the same input gives different blocks with different random streams
+    public void JitterVariesOutput()
+    {
+        var a = Sample(); var b = Sample();
+        Redaction.Pixelate(a, W, H, new Random(1));
+        Redaction.Pixelate(b, W, H, new Random(2));
+        Assert.NotEqual(a, b);
+        for (var i = 0; i < a.Length; i++) Assert.True(Math.Abs(a[i] - b[i]) <= 2 * Redaction.Jitter);
+    }
+
+    [Fact] // T-CORE-113: blur keeps size and opacity, spreads a bright spot
+    public void BlurSpreads()
+    {
+        var px = Sample();
+        Redaction.Blur(px, W, H, 4);
+        Assert.True(At(px, 2, 16) > 0);
+        Assert.Equal(255, At(px, 0, 0, 3));
+    }
+}

@@ -1,5 +1,11 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.6.5
+
+- Editor: Pixelate is hardened against "depixelation" tools: the area is blurred before it is
+  pixelated and every block gets a little random brightness, so pixelated text cannot be
+  reconstructed from the block colours. Looks the same as before.
+
 ## 2.6.4
 
 - Launch at Login is on by default for new installs (Options > Launch at Login turns it
