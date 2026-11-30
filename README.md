@@ -8,8 +8,14 @@ Keyboard Shortcuts…). Saves PNGs to
 ~/Pictures/Slyy Shot and copies them to the clipboard. ⌘⇧F brings open shots to the
 front, ⌘⌥⇧O opens all shots of the folder; in the editor ⌘D trashes the shot, ⇧↩ breaks a text line.
 
-Local test build (Command Line Tools only): `ARCH=host shot/scripts/build.sh <version>`,
+Local test build (Command Line Tools only): `ARCH=host mac/scripts/build.sh <version>`,
 optionally with `SIGN_IDENTITY` (keychain identity; else ad-hoc). Releases: CI only.
+
+## Layout
+
+- `mac/` macOS app (Swift/AppKit), tags `slyy-shot-v*`
+- `win/` Windows app (C#/.NET, planned), tags `slyy-shot-win-v*`
+- `specs/` behaviour spec shared by both apps (parity checklist)
 
 ## Installation
 
@@ -29,7 +35,7 @@ once; it replaces the old app. Settings carry over, Screen Recording must be all
 
 The app checks for updates itself (menu > Check for Updates…; checksum and
 signature verified). Updates and the installer accept only builds by the pinned signer
-`shot/Resources/update_signer.req` (copy in `shot-install.sh` SIGNER_REQ; the release
+`mac/Resources/update_signer.req` (copy in `shot-install.sh` SIGNER_REQ; the release
 workflow checks both match and refuses ad-hoc releases).
 
 Pinned signers: Developer ID Application team W5FXZ96W6V (releases from 2.4.2, notarized)
@@ -39,5 +45,5 @@ the pin once installs have updated past 2.4.1.
 ## Releases
 
 Releases are the `slyy-shot-v*` tags (never "Latest"; the rolling `slyy-shot-latest`
-release holds the newest DMG); source in `shot/`, built and published by
+release holds the newest DMG); source in `mac/`, built and published by
 `.github/workflows/slyy-shot.yml`.

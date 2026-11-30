@@ -3,11 +3,11 @@ import CryptoKit
 import Security
 
 // Release feed: github.com/mySlyy/shot, tags slyy-shot-vX.Y.Z,
-// assets SlyyShot-X.Y.Z.zip + SHA256SUMS (see shot/scripts/build.sh).
+// assets SlyyShot-X.Y.Z.zip + SHA256SUMS (see mac/scripts/build.sh).
 private let releasesAPI = URL(string: "https://api.github.com/repos/mySlyy/shot/releases?per_page=100")!
 private let tagPrefix = "slyy-shot-v"
 /// Pinned signer (code requirement text) every update must satisfy. Single source:
-/// shot/Resources/update_signer.req, copied into the bundle by build.sh (sealed by our signature).
+/// mac/Resources/update_signer.req, copied into the bundle by build.sh (sealed by our signature).
 /// Switching certificates: add the new signer there as an "or" alternative, release with the old one first.
 private let signerResource = "update_signer"
 let installCommand = "curl -fsSL https://raw.githubusercontent.com/mySlyy/shot/main/shot-install.sh | sh"

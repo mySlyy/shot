@@ -1,15 +1,15 @@
 name: Slyy Shot release
 
-# Builds shot/ on macOS, publishes slyy-shot-v<version> (SlyyShot-<version>.dmg + .zip + SHA256SUMS; never
+# Builds mac/ on macOS, publishes slyy-shot-v<version> (SlyyShot-<version>.dmg + .zip + SHA256SUMS; never
 # "Latest"; the rolling slyy-shot-latest release is the stable link) and refreshes the slyy-shot-latest download link.
-# Release: bump shot/CHANGELOG.md, then push tag slyy-shot-v<version> or run this workflow with the version.
-# Secrets (required to publish: releases must satisfy the pinned signer shot/Resources/update_signer.req;
+# Release: bump mac/CHANGELOG.md, then push tag slyy-shot-v<version> or run this workflow with the version.
+# Secrets (required to publish: releases must satisfy the pinned signer mac/Resources/update_signer.req;
 # dry runs without them: ad-hoc):
 #   SHOT_SIGN_P12 / _PASSWORD  base64 .p12 + password: self-signed "Slyy Snap Code Signing" (stable signature)
 #                              or a Developer ID Application certificate (also notarizable)
 #   SHOT_SIGN_IDENTITY         certificate name (the fingerprint is looked up from the .p12)
 #   NOTARY_KEY_P8 / NOTARY_KEY_ID / NOTARY_ISSUER_ID  App Store Connect API key (.p8 plain or base64)
-# Switching certificates: add the new signer to shot/Resources/update_signer.req (and SIGNER_REQ in
+# Switching certificates: add the new signer to mac/Resources/update_signer.req (and SIGNER_REQ in
 # shot-install.sh) as an "or" alternative, release that with the old certificate first, or installed
 # copies refuse the update. To build with the old certificate while the repo secrets already hold the
 # new one: put the old SHOT_SIGN_* into a GitHub environment and set repo variable SHOT_SIGN_ENV to its
@@ -122,20 +122,20 @@ jobs:
       - name: Signer pin consistent
         # shot-install.sh is standalone (curl | sh), so it carries its own copy of the pin.
         run: |
-          want="SIGNER_REQ='$(cat shot/Resources/update_signer.req)'"
-          grep -qxF "$want" shot-install.sh || { echo "shot-install.sh SIGNER_REQ differs from shot/Resources/update_signer.req"; exit 1; }
+          want="SIGNER_REQ='$(cat mac/Resources/update_signer.req)'"
+          grep -qxF "$want" shot-install.sh || { echo "shot-install.sh SIGNER_REQ differs from mac/Resources/update_signer.req"; exit 1; }
 
       - name: Build
         env:
           RELEASE: ${{ inputs.dry_run && '0' || '1' }} # publishing: no ad-hoc, pinned signer enforced
-        run: shot/scripts/build.sh "$VERSION"
+        run: mac/scripts/build.sh "$VERSION"
 
       - name: Build artifacts (dry run)
         if: inputs.dry_run
         uses: actions/upload-artifact@v4
         with:
           name: slyy-shot-${{ env.VERSION }}
-          path: shot/dist/
+          path: mac/dist/
 
       - name: Publish
         if: ${{ !inputs.dry_run }}
@@ -143,7 +143,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="slyy-shot-v$VERSION"
-          awk -v v="## $VERSION" '$0 == v { on = 1; next } /^## / { on = 0 } on' shot/CHANGELOG.md >"$RUNNER_TEMP/notes.md"
+          awk -v v="## $VERSION" '$0 == v { on = 1; next } /^## / { on = 0 } on' mac/CHANGELOG.md >"$RUNNER_TEMP/notes.md"
           {
             echo
             echo "Install (macOS 13+): download **SlyyShot-$VERSION.dmg**, open it, drag Slyy Shot to Applications."
@@ -156,7 +156,7 @@ jobs:
             echo '    curl -fsSL https://raw.githubusercontent.com/mySlyy/shot/main/shot-install.sh | sh'
           } >>"$RUNNER_TEMP/notes.md"
           gh release create "$tag" \
-            "shot/dist/SlyyShot-$VERSION.dmg" "shot/dist/SlyyShot-$VERSION.zip" shot/dist/SHA256SUMS \
+            "mac/dist/SlyyShot-$VERSION.dmg" "mac/dist/SlyyShot-$VERSION.zip" mac/dist/SHA256SUMS \
             --title "Slyy Shot $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" \
             --target "$GITHUB_SHA" \

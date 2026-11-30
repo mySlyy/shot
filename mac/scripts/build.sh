@@ -1,9 +1,9 @@
 #!/bin/sh
 # Build "Slyy Shot.app" (universal arm64 + x86_64) and the release assets:
-#   shot/dist/SlyyShot-<version>.dmg  (double-click install: drag to Applications)
-#   shot/dist/SlyyShot-<version>.zip  (used by the self-updater and shot-install.sh)
-#   shot/dist/SHA256SUMS
-# Usage: shot/scripts/build.sh 1.0.0      (macOS + Xcode; ARCH=host with Command Line Tools only)
+#   mac/dist/SlyyShot-<version>.dmg  (double-click install: drag to Applications)
+#   mac/dist/SlyyShot-<version>.zip  (used by the self-updater and shot-install.sh)
+#   mac/dist/SHA256SUMS
+# Usage: mac/scripts/build.sh 1.0.0      (macOS + Xcode; ARCH=host with Command Line Tools only)
 # Signing: $SIGN_IDENTITY (a codesigning identity in the keychain) or ad-hoc ("-").
 # RELEASE=1 (CI publish): refuse ad-hoc, and the app must satisfy the pinned signer
 # Resources/update_signer.req (the same pin the self-updater and shot-install.sh enforce).
