@@ -8,7 +8,7 @@ Tray app with the same behaviour as the Mac app (`../specs/`, Win column). C# / 
 | `src/SlyyShot.Core/` | platform-neutral logic: shot naming, versions, release feed, SHA256SUMS, shortcuts model, palette, WCAG contrast, settings |
 | `src/SlyyShot/` | the app: tray + menu (`AppController`), hotkeys, capture (`Capture/`), thumbnail, editor (`Editor/`), updater |
 | `tests/` | xUnit tests of Core, driven by `tests/cases/core.json` (T-CORE-nnn, spec ids) |
-| `installer/slyyshot.iss` | Inno Setup per-user installer |
+| `installer/slyyshot.iss` | Inno Setup per-user installer; installs the .NET 10 Desktop Runtime when missing (REL-05) |
 | `scripts/make_assets.py` | regenerates `src/SlyyShot/Assets/` (sounds, icon) |
 
 ## Build and test
@@ -28,6 +28,17 @@ tag `slyy-shot-win-v<version>` on main. Pull requests touching `win/` build and 
 artifacts. Downloads: `https://github.com/mySlyy/shot/releases/download/slyy-shot-win-latest/SlyyShot-Setup.exe`
 (x64) and `SlyyShot-Setup-arm64.exe`.
 
+## .NET runtime (REL-05)
+
+`SlyyShot.exe` is framework-dependent (about 1 MB; self-contained was 65-70 MB). It needs the .NET 10
+Desktop Runtime of its architecture. CI step "Pin .NET 10 Desktop Runtime" takes the newest 10.0 patch from
+Microsoft's release metadata, checks SHA-512 and the Microsoft Authenticode signature, and passes URL +
+SHA-256 to ISCC (`/DDotnetUrl /DDotnetSha256 /DDotnetVersion`, required, the build fails without). Setup
+looks for `Program Files\dotnet[\x64]\shared\Microsoft.WindowsDesktop.App\10.*`; if missing it downloads
+the pinned file, refuses a hash mismatch and runs it (`/install /quiet /norestart`, one UAC prompt,
+machine-wide). Users without admin rights install the runtime via IT. Newer 10.0 patches come from
+Windows Update / Microsoft, not from us.
+
 ## Signing (open)
 
 Azure Trusted Signing (Wapsol GmbH identity validation), about 9 € / month. Set repo secrets
@@ -46,4 +57,5 @@ signer, releasing that with the old one first (same rule as the Mac app).
 | Update feed (GitHub API, HTTPS) | medium: TLS interception (corporate proxy, rogue root) could fake "a new version exists" | harmless alone: nothing installs without the checks below |
 | Installer download (HTTPS) | medium: a swapped installer | SHA-256 from SHA256SUMS (integrity only, same channel) + Authenticode valid with revocation check + pinned publisher (authenticity); fail closed, no override |
 | First download from the website | medium until signed: an unsigned installer cannot be told apart from a fake | sign releases (Trusted Signing); users check SHA256SUMS on the release page |
+| .NET runtime download by setup (HTTPS) | low: a swapped runtime installer would run elevated | SHA-256 pinned at build time from a file CI verified (Microsoft SHA-512 + Authenticode); mismatch = setup stops |
 | Residual | low: theft of the signing identity | MFA on Azure / GitHub, secrets only in the release workflow |

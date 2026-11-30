@@ -34,3 +34,4 @@ certificate: add the new signer to the pin, release with the old one first.
 | REL-02 | Rolling release with a stable download link: Mac `slyy-shot-latest/SlyyShot.dmg`; Win `slyy-shot-win-latest/SlyyShot-Setup.exe`. | yes | impl |
 | REL-03 | CI refuses to publish unsigned or ad-hoc builds. Win: unsigned builds only as prerelease (never offered by the updater). | yes | impl |
 | REL-04 | Install without admin rights (Mac: drag to Applications or `shot-install.sh`; Win: per-user installer into %LOCALAPPDATA%). | yes | impl |
+| REL-05 | Win: framework-dependent app (about 1 MB, no bundled .NET). The installer installs the .NET 10 Desktop Runtime only when missing: version pinned and verified in CI (Microsoft SHA-512 + Authenticode), SHA-256 baked into the installer, any other download refused. This one step is machine-wide and asks for elevation (exception to REL-04). | - | impl |

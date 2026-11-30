@@ -1,5 +1,10 @@
 # Slyy Shot for Windows changelog
 
+## 0.1.2
+
+- Installer about 1 MB instead of 65-70 MB: Slyy Shot no longer bundles .NET. Setup installs the
+  Microsoft .NET 10 Desktop Runtime once when it is missing (one administrator prompt).
+
 ## 0.1.0
 
 First Windows version (MVP), same functions as Slyy Shot 2.6.4 for the Mac:

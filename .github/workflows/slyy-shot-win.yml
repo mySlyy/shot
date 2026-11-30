@@ -1,7 +1,10 @@
 name: Slyy Shot for Windows
 
-# Builds win/ on Windows: tests, self-contained single-file SlyyShot.exe for x64 and arm64, Inno Setup
-# installers SlyyShot-Setup-<version>-<arch>.exe + SHA256SUMS.
+# Builds win/ on Windows: tests, framework-dependent single-file SlyyShot.exe for x64 and arm64 (about 1 MB,
+# needs the .NET 10 Desktop Runtime), Inno Setup installers SlyyShot-Setup-<version>-<arch>.exe + SHA256SUMS.
+# The installer installs the runtime when missing: CI pins the newest .NET 10 Desktop Runtime, verifies it
+# (Microsoft SHA-512 + Authenticode "Microsoft Corporation") and bakes URL + SHA-256 into the installer, which
+# downloads it only when needed and refuses any other file (MITM-safe, see win/README.md).
 # - Pull requests touching win/: build + test, installers kept as run artifacts.
 # - Tag slyy-shot-win-v<version> (or manual run with a version): publishes release slyy-shot-win-v<version>
 #   (never "Latest") and refreshes the rolling release slyy-shot-win-latest (stable download links).
@@ -67,9 +70,11 @@ jobs:
       - name: Publish SlyyShot.exe (x64, arm64)
         shell: pwsh
         run: |
+          # Framework-dependent: the .NET runtime is not bundled (was 65-70 MB self-contained), the installer
+          # provides it. Single-file compression only exists for self-contained builds, so it is gone too.
           foreach ($arch in 'x64', 'arm64') {
-            dotnet publish win/src/SlyyShot -c Release -r "win-$arch" --self-contained `
-              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+            dotnet publish win/src/SlyyShot -c Release -r "win-$arch" --self-contained false `
+              -p:PublishSingleFile=true `
               -p:DebugType=none -p:Version=${{ steps.v.outputs.version }} -o "win/publish/$arch"
             if ($LASTEXITCODE -ne 0) { throw "publish $arch failed" }
           }
@@ -91,13 +96,45 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
+      - name: Pin .NET 10 Desktop Runtime
+        id: rt
+        shell: pwsh
+        run: |
+          # Newest .NET 10 patch from Microsoft's release metadata. Each runtime installer is downloaded once here
+          # and verified (SHA-512 from the metadata + valid Authenticode signature by Microsoft Corporation); its
+          # SHA-256 goes into the Slyy Shot installer, which rejects any other download (DownloadTemporaryFile).
+          $meta = Invoke-RestMethod 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json'
+          $wd = $meta.releases[0].windowsdesktop
+          if ($wd.version -notmatch '^10\.0\.\d+$') { throw "unexpected runtime version '$($wd.version)'" }
+          "version=$($wd.version)" >> $env:GITHUB_OUTPUT
+          foreach ($arch in 'x64', 'arm64') {
+            $f = @($wd.files | Where-Object { $_.rid -eq "win-$arch" -and $_.name -like '*.exe' })
+            if ($f.Count -ne 1 -or $f[0].url -notlike 'https://builds.dotnet.microsoft.com/*') { throw "no runtime installer for $arch" }
+            $out = "$env:RUNNER_TEMP\windowsdesktop-runtime-$arch.exe"
+            Invoke-WebRequest $f[0].url -OutFile $out
+            if ((Get-FileHash $out -Algorithm SHA512).Hash -ne $f[0].hash) { throw "runtime $arch SHA-512 mismatch" }
+            $sig = Get-AuthenticodeSignature $out
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { throw "runtime $arch signature: $($sig.Status) $($sig.SignerCertificate.Subject)" }
+            "url_$arch=$($f[0].url)" >> $env:GITHUB_OUTPUT
+            "sha256_$arch=$((Get-FileHash $out -Algorithm SHA256).Hash.ToLower())" >> $env:GITHUB_OUTPUT
+          }
+
       - name: Installers
         shell: pwsh
+        env:
+          RT_VERSION: ${{ steps.rt.outputs.version }}
+          RT_URL_X64: ${{ steps.rt.outputs.url_x64 }}
+          RT_SHA_X64: ${{ steps.rt.outputs.sha256_x64 }}
+          RT_URL_ARM64: ${{ steps.rt.outputs.url_arm64 }}
+          RT_SHA_ARM64: ${{ steps.rt.outputs.sha256_arm64 }}
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' } }
           foreach ($arch in 'x64', 'arm64') {
-            & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" "/DArch=$arch" "/DSourceDir=$pwd\win\publish\$arch" "/DOutputDir=$pwd\win\dist" win\installer\slyyshot.iss
+            $rtUrl = if ($arch -eq 'x64') { $env:RT_URL_X64 } else { $env:RT_URL_ARM64 }
+            $rtSha = if ($arch -eq 'x64') { $env:RT_SHA_X64 } else { $env:RT_SHA_ARM64 }
+            & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" "/DArch=$arch" "/DSourceDir=$pwd\win\publish\$arch" "/DOutputDir=$pwd\win\dist" `
+              "/DDotnetVersion=$env:RT_VERSION" "/DDotnetUrl=$rtUrl" "/DDotnetSha256=$rtSha" win\installer\slyyshot.iss
             if ($LASTEXITCODE -ne 0) { throw "installer $arch failed" }
           }
 
