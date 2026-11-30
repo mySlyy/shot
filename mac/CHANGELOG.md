@@ -1,5 +1,15 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.7.0
+
+- New look in Slyy colours, same functions. Thumbnail: dark panel with the file name and pixel
+  size, a blue Edit button, Copy shows "✓ Copied". Editor: square tool buttons with their key
+  letter, the active tool in blue, Save as the only blue button, a status line with size, zoom,
+  type and folder, crop selection in blue with its pixel size. Keyboard Shortcuts: keys as key
+  caps, the row being recorded in blue, a refused shortcut in red.
+- New app icon: viewfinder with the blue Slyy dot.
+- Uses the Mac's own fonts (SF Pro, SF Mono): no download size added for fonts.
+
 ## 2.6.5
 
 - Editor: Pixelate is hardened against "depixelation" tools: the area is blurred before it is

@@ -34,4 +34,5 @@ removable.
 | SC-12 | Conflict with another Slyy Shot shortcut (incl. Edit Last Shot): refused, "<keys> is already used for <action>." | yes | impl |
 | SC-13 | Refused by the OS (taken by another app): old shortcut restored, "<keys> is taken by another app; pick other keys." | yes | impl |
 | SC-14 | Errors shown in red with a beep; success restores the hint text. | yes | impl |
+| SC-16 | Recorder as a square key cap, keys in mono; recording: blue 2 px frame, "Type shortcut…" in blue; a refused shortcut (SC-12, SC-13): red 2 px frame on that row until the next recording; "Default" as an underlined link. | yes | impl |
 | SC-15 | Display: modifiers in order ⌃⌥⇧⌘ then key (F-keys, Space, arrows by name). Win: "Ctrl+Alt+Shift+Key". | yes | impl |

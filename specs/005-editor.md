@@ -10,7 +10,7 @@ vectors (movable, recolourable, undoable) until flattened into the PNG on Save /
 | ED-01 | Opening a file that is already open brings its window to front. Unreadable file: "Cannot open image" + path. | yes | impl |
 | ED-02 | Size: shot fitted into 85% of the screen work area (zoom ≤ 100%), min 640 × 360. Zoom 10–400% (pinch / Ctrl+wheel). Shot centred when smaller than the window. | yes | impl |
 | ED-03 | Placement: cascade 24 px down-right from the newest open editor, else centred. | yes | impl |
-| ED-04 | Background around the shot 70% grey (desktop shows through 30%), soft shadow around the shot, never under it. | yes | impl |
+| ED-04 | Background around the shot ink at 70% (desktop shows through 30%; Win: solid #3A3A3C), soft shadow around the shot, never under it. | yes | impl |
 | ED-05 | Title = file name; unsaved changes marked (Mac: dot in close button; Win: "*" suffix). | yes | impl |
 | ED-06 | Bring Shots to Front (SC-04): all editors in front, minimized ones restored, newest focused. No editor: beep. | yes | impl |
 | ED-07 | Open All (SC-05): every image in the shots folder (types APP-03, no hidden files), oldest first so the newest ends on top. > 20: ask "Open Newest 20" / "Open All N" / "Cancel". None: "No shots to open". | yes | impl |
@@ -36,7 +36,7 @@ Key without modifiers selects the tool. Default tool: Arrow.
 | ED-18 | Refuse ✗ | W | click places a round badge, always red #E5372C |
 | ED-19 | Pixelate | X | drag; area replaced (not drawn over) by a pixelated copy of the shot, block = max(8, width / 100) px. Hardened against depixelation: the shot is Gaussian-blurred first (σ = block), each block = average + random ±12/255 brightness jitter, so the original block averages are not recoverable |
 | ED-20 | Blur | B | drag; area replaced by a Gaussian-blurred copy, radius = max(12, width / 100) px, edges clamped |
-| ED-21 | Crop | C | drag a selection (outside dimmed, dashed border, min 4 × 4); Return applies (outside becomes transparent on screen, cut on save); undoable |
+| ED-21 | Crop | C | drag a selection (outside dimmed in ink, dashed blue border, pixel size tag in blue, min 4 × 4); Return applies (outside becomes transparent on screen, cut on save); undoable |
 
 Keys while the canvas has focus: Delete/Backspace removes the selected mark; Esc drops drafts,
 deselects and switches to Move. A click on a mark selects it, drag moves it (one undo step), a
@@ -49,6 +49,8 @@ click without moving on a text edits it.
 | ED-22 | Colour menu: Apple's 12 system colours, fixed light-mode sRGB, as swatches with names; the button shows the current colour, the matching item is checked. Default Red. Changing the colour recolours the selected mark. | yes | impl |
 | ED-23 | Width menu Thin / Medium / Thick = 2 / 4 / 8 (default Medium): stroke width, and text / number size. Changing it restyles the selected mark; selecting a mark shows its width. | yes | impl |
 | ED-24 | Badge text colour: white if its contrast to the badge is ≥ 3:1 (WCAG AA large), else whichever of black / white contrasts more. Relative luminance per WCAG 2 in sRGB. | yes | impl |
+| ED-34 | Toolbar (007): 12 square 40 px tool buttons with the key letter in mono, active tool blue with a white icon; divider; colour menu; Thin / Medium / Thick as three square buttons (selected ink); right: Undo and Trash as icons, Copy as a link, Save filled blue. | yes | impl |
+| ED-35 | Status line under the shot, ink, mono: pixel size (after crop), zoom %, file type, folder; while Crop is active also "Return applies · Esc cancels" (Win: Enter). | yes | impl |
 
 Palette (name, sRGB hex):
 

@@ -3,7 +3,9 @@
 
 - src/SlyyShot/Assets/{capture,copy,trash}.wav: short synthesized sounds (no third-party audio,
   no licence questions). capture = bright "tink", copy = soft "pop", trash = short noise swoosh.
-- src/SlyyShot/Assets/slyyshot.ico: from mac/Resources/AppIcon.png (needs Pillow).
+- src/SlyyShot/Assets/slyyshot.ico: from mac/Resources/AppIcon.png (mac/scripts/make_icon.py), margin cropped (needs Pillow).
+- installer/wizard*.bmp: Inno Setup side image (ink, mark, name; spec REL-06) at 100 % and 200 %, and the small
+  top-right image (the icon). No version in the image: it would go stale.
 
 Usage: python3 win/scripts/make_assets.py
 """
@@ -62,9 +64,65 @@ def swoosh():
     return out
 
 
-def icon():
+INSTALLER = ROOT / "win" / "installer"
+INK = (0x0A, 0x0A, 0x0A)
+ACCENT = (0x2B, 0x3B, 0xFF)
+MUTED = (0xA3, 0xA3, 0xA3)
+
+
+def app_icon():
+    """The Mac icon without its 100/1024 macOS grid margin: Windows icons fill their square."""
     from PIL import Image
     src = Image.open(ROOT / "mac" / "Resources" / "AppIcon.png").convert("RGBA")
+    m = round(src.width * 100 / 1024)
+    return src.crop((m, m, src.width - m, src.height - m))
+
+
+def font(size, bold=False):
+    """A system sans for the installer image (rendered once here, nothing bundled)."""
+    from PIL import ImageFont
+    for name in (["Helvetica.ttc", "Arial Bold.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"] if bold else
+                 ["Helvetica.ttc", "Arial.ttf", "arial.ttf", "DejaVuSans.ttf"]):
+        for folder in ("/System/Library/Fonts", "/System/Library/Fonts/Supplemental", "C:/Windows/Fonts", "/usr/share/fonts/truetype/dejavu"):
+            try:
+                return ImageFont.truetype(f"{folder}/{name}", size, index=1 if bold and name.endswith(".ttc") else 0)
+            except OSError:
+                continue
+    return ImageFont.load_default(size)
+
+
+def wizard(scale):
+    """164 x 314 (x scale): ink panel, blue dot + "slyy", product name, site at the bottom."""
+    from PIL import Image, ImageDraw
+    w, h = 164 * scale, 314 * scale
+    img = Image.new("RGB", (w, h), INK)
+    d = ImageDraw.Draw(img)
+    x, y = 18 * scale, 24 * scale
+    r = 5 * scale
+    d.ellipse([x, y + 4 * scale, x + 2 * r, y + 4 * scale + 2 * r], fill=ACCENT)
+    d.text((x + 2 * r + 8 * scale, y - 2 * scale), "slyy", font=font(18 * scale, bold=True), fill=(255, 255, 255))
+    d.text((x, y + 44 * scale), "Slyy Shot", font=font(15 * scale, bold=True), fill=(255, 255, 255))
+    d.text((x, y + 66 * scale), "Screenshots, marked up", font=font(10 * scale), fill=MUTED)
+    d.text((x, h - 36 * scale), "slyy.ai/tools/shot", font=font(10 * scale), fill=MUTED)
+    path = INSTALLER / f"wizard-{100 * scale}.bmp"
+    img.save(path)
+    print("wrote", path.relative_to(ROOT))
+
+
+def wizard_small(scale):
+    """55 x 55 (x scale) top-right image on the inner pages: the icon on white."""
+    from PIL import Image
+    side = 55 * scale
+    img = Image.new("RGB", (side, side), (255, 255, 255))
+    ico = app_icon().resize((side - 6 * scale, side - 6 * scale), Image.LANCZOS)
+    img.paste(ico, (3 * scale, 3 * scale), ico)
+    path = INSTALLER / f"wizard-small-{100 * scale}.bmp"
+    img.save(path)
+    print("wrote", path.relative_to(ROOT))
+
+
+def icon():
+    src = app_icon()
     path = ASSETS / "slyyshot.ico"
     src.save(path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     print("wrote", path.relative_to(ROOT))
@@ -76,3 +134,6 @@ if __name__ == "__main__":
     write_wav("copy.wav", pop())
     write_wav("trash.wav", swoosh())
     icon()
+    for k in (1, 2):
+        wizard(k)
+        wizard_small(k)

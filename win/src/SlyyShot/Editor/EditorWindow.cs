@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -100,7 +101,9 @@ internal sealed class EditorWindow : Window
     private readonly Dictionary<Tool, ToggleButton> toolButtons = new();
     private readonly Button colorButton = new();
     private readonly Rectangle colorFace = new() { Width = 16, Height = 16, RadiusX = 3, RadiusY = 3 };
-    private readonly ComboBox widths = new() { Width = 90, ToolTip = "Line width / text and number size" };
+    private readonly ToggleButton[] widths = new ToggleButton[3];
+    /// <summary>ED-35: size, zoom, type, folder in mono on an ink line under the shot; crop hint while Crop is active.</summary>
+    private readonly TextBlock status = Brand.MonoText("", 11, Brand.OnInk);
     private int savedChangeCount;
     private bool closingWithoutPrompt;
 
@@ -113,7 +116,7 @@ internal sealed class EditorWindow : Window
         surface = new EditorSurface(image);
         surface.Changed += UpdateTitle;
         surface.ToolChanged += SyncTool;
-        surface.MarkSelected += m => { ShowColor(m.Color); widths.SelectedIndex = NearestWidth(m.Width); };
+        surface.MarkSelected += m => { ShowColor(m.Color); SelectWidth(NearestWidth(m.Width)); };
         // Soft shadow around the visible shot; follows an applied crop (outside is transparent).
         surface.Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45 };
         BuildUI();
@@ -129,64 +132,79 @@ internal sealed class EditorWindow : Window
 
     private void BuildUI()
     {
-        var bar = new DockPanel { LastChildFill = false, Margin = new Thickness(10, 8, 10, 8) };
+        var bar = new DockPanel { LastChildFill = false, Margin = new Thickness(10, 6, 12, 6) };
+        TextElement.SetFontFamily(bar, Brand.Ui);
 
+        // ED-34: 12 square tool buttons, key letter in mono, active tool blue.
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var t in Tools.All)
         {
-            var b = new ToggleButton { Width = 30, Height = 28, Padding = new Thickness(5), ToolTip = Tools.Info(t).Title, Content = Icons.For(t), Focusable = false };
+            var (title, key) = Tools.Info(t);
+            var b = Brand.Tool(Icons.For(t), key.ToString(), title);
+            b.Margin = new Thickness(0, 0, 2, 0);
             var tool = t;
             b.Click += (_, _) => { surface.FinishText(); surface.Tool = tool; surface.Focus(); };
             toolButtons[t] = b;
             tools.Children.Add(b);
         }
         bar.Children.Add(tools);
+        bar.Children.Add(new Border { Width = 1, Height = 28, Background = Brand.B(Brand.Rule), Margin = new Thickness(8, 0, 8, 0) });
 
-        // ED-22: colour pull-down of the 12 palette swatches, no colour panel.
+        // ED-22: colour pull-down of the 12 palette swatches, no colour panel; square, 1 px rule frame.
         colorButton.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { colorFace, new TextBlock { Text = " ▾", VerticalAlignment = VerticalAlignment.Center } } };
         colorButton.ToolTip = "Color";
-        colorButton.Margin = new Thickness(8, 0, 0, 0);
-        colorButton.Padding = new Thickness(6, 2, 6, 2);
+        colorButton.Padding = new Thickness(8, 4, 8, 4);
+        colorButton.Height = 32;
+        colorButton.Background = Brushes.White;
+        colorButton.BorderBrush = Brand.B(Brand.Rule);
+        colorButton.BorderThickness = new Thickness(1);
+        colorButton.Style = Brand.PlainStyle;
         colorButton.Focusable = false;
         colorButton.Click += (_, _) => ShowColorMenu();
         bar.Children.Add(colorButton);
         ShowColor(surface.Color);
 
-        // ED-23: Thin / Medium / Thick.
-        widths.ItemsSource = new[] { "Thin", "Medium", "Thick" };
-        widths.SelectedIndex = 1;
-        widths.Margin = new Thickness(8, 0, 0, 0);
-        widths.Focusable = false;
-        widths.SelectionChanged += (_, _) =>
+        // ED-23: Thin / Medium / Thick as three square toggles; selected = ink with a white bar.
+        var widthRow = new StackPanel { Orientation = Orientation.Horizontal };
+        string[] widthNames = { "Thin", "Medium", "Thick" };
+        double[] bars = { 2, 4, 7 };
+        for (var i = 0; i < 3; i++)
         {
-            var w = Tools.WidthSteps[Math.Clamp(widths.SelectedIndex, 0, 2)];
-            if (surface.LineWidth == w) return;
-            surface.LineWidth = w;
-            surface.UpdateSelection(m => m with { Width = w });
-        };
-        bar.Children.Add(widths);
-
-        Button Cmd(string text, string tip, Action a, bool accent = false)
-        {
-            var b = new Button { Content = text, ToolTip = tip, Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(8, 0, 0, 0), Focusable = false };
-            if (accent) { b.Background = Colours.Brush(Colours.Accent); b.Foreground = Brushes.White; }
-            b.Click += (_, _) => a();
-            DockPanel.SetDock(b, Dock.Right);
-            return b;
+            var index = i;
+            widths[i] = Brand.WidthToggle(bars[i], widthNames[i] + " line / text and number size");
+            widths[i].Click += (_, _) =>
+            {
+                SelectWidth(index);
+                var w = Tools.WidthSteps[index];
+                if (surface.LineWidth == w) return;
+                surface.LineWidth = w;
+                surface.UpdateSelection(m => m with { Width = w });
+            };
+            widthRow.Children.Add(widths[i]);
         }
-        // Right side, added right-to-left: Undo, Delete, Copy, Save.
-        bar.Children.Add(Cmd("Save", "Save (Ctrl+S); Save As: Ctrl+Shift+S", Save, accent: true));
-        bar.Children.Add(Cmd("Copy", "Copy image (Ctrl+C)", CopyImage));
-        bar.Children.Add(Cmd("Delete", "Move the shot to the Recycle Bin and close (Ctrl+D)", DeleteShot));
-        bar.Children.Add(Cmd("Undo", "Undo (Ctrl+Z)", surface.Undo));
+        SelectWidth(1);
+        bar.Children.Add(new Border { Child = widthRow, BorderBrush = Brand.B(Brand.Rule), BorderThickness = new Thickness(1), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
 
-        // ED-02 / ED-04: grey stage, shot centred, zoom 10–400 % with Ctrl+wheel.
+        T Right<T>(T e, double left) where T : FrameworkElement
+        {
+            e.Margin = new Thickness(left, 0, 0, 0);
+            e.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(e, Dock.Right);
+            return e;
+        }
+        // Right side, added right-to-left: Undo and Delete as icons, Copy as a link, Save the only filled (blue) button.
+        bar.Children.Add(Right(Brand.Primary("Save", "Save (Ctrl+S); Save As: Ctrl+Shift+S", Save), 14));
+        bar.Children.Add(Right(Brand.Link("Copy", "Copy image (Ctrl+C)", CopyImage), 14));
+        bar.Children.Add(Right(Brand.Plain(Icons.Trash(), "Move the shot to the Recycle Bin and close (Ctrl+D)", DeleteShot), 4));
+        bar.Children.Add(Right(Brand.Plain(Icons.Undo(), "Undo (Ctrl+Z)", surface.Undo), 4));
+
+        // ED-02 / ED-04: solid backdrop (tinted ink), shot centred, zoom 10–400 % with Ctrl+wheel.
         var stage = new Grid { Margin = new Thickness(24), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, LayoutTransform = zoom };
         stage.Children.Add(surface);
         scroll.Content = stage;
         scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        scroll.Background = new SolidColorBrush(Color.FromRgb(0x6E, 0x6E, 0x6E));
+        scroll.Background = Brand.B(Brand.Backdrop);
         scroll.PreviewMouseWheel += (_, e) =>
         {
             if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
@@ -195,25 +213,50 @@ internal sealed class EditorWindow : Window
         };
 
         var root = new DockPanel();
-        DockPanel.SetDock(bar, Dock.Top);
-        root.Children.Add(new Border { Child = bar, Background = SystemColors.ControlBrush, BorderBrush = SystemColors.ActiveBorderBrush, BorderThickness = new Thickness(0, 0, 0, 1) });
-        DockPanel.SetDock(root.Children[0], Dock.Top);
+        var top = new Border { Child = bar, Background = Brushes.White, BorderBrush = Brand.B(Brand.Rule), BorderThickness = new Thickness(0, 0, 0, 1) };
+        DockPanel.SetDock(top, Dock.Top);
+        root.Children.Add(top);
+        var statusLine = new Border { Child = status, Background = Brand.B(Brand.Ink), Height = StatusHeight, Padding = new Thickness(14, 0, 14, 0) };
+        DockPanel.SetDock(statusLine, Dock.Bottom);
+        root.Children.Add(statusLine);
         root.Children.Add(scroll);
         Content = root;
+        surface.ToolChanged += UpdateStatus;
         SyncTool();
+    }
+
+    private const double StatusHeight = 26;
+
+    private void SelectWidth(int index)
+    {
+        for (var i = 0; i < widths.Length; i++) widths[i].IsChecked = i == index;
     }
 
     private void SetZoom(double z)
     {
         z = Math.Clamp(z, 0.1, 4);
         zoom.ScaleX = zoom.ScaleY = z;
+        surface.ViewScale = z;
+        UpdateStatus();
+    }
+
+    /// <summary>ED-35: "1440 × 900 px   100 %   PNG   Pictures\Slyy Shot", plus the crop hint while cropping.</summary>
+    private void UpdateStatus()
+    {
+        var (w, h) = surface.VisiblePixels;
+        var folder = IOPath.GetDirectoryName(path) ?? "";
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (home.Length > 0 && folder.StartsWith(home + IOPath.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) folder = folder[(home.Length + 1)..];
+        var parts = new List<string> { $"{w} × {h} px", $"{Math.Round(zoom.ScaleX * 100)} %", IOPath.GetExtension(path).TrimStart('.').ToUpperInvariant(), folder };
+        if (surface.Tool == Tool.Crop) parts.Add("Enter applies · Esc cancels");
+        status.Text = string.Join("    ", parts.Where(p => p.Length > 0));
     }
 
     /// <summary>ED-02 / ED-03: fit into 85 % of the work area (≤ 100 %), cascade from the newest editor, else centred.</summary>
     private void ShowPlaced()
     {
         var work = SystemParameters.WorkArea;
-        const double barHeight = 48, chrome = 40;
+        const double barHeight = 53 + StatusHeight, chrome = 40; // toolbar + rule + status line
         var img = new Size(surface.Image.Width + 48, surface.Image.Height + 48); // shot + stage margin
         var fit = Math.Min(1, Math.Min(work.Width * 0.85 / Math.Max(img.Width, 1), (work.Height * 0.85 - barHeight - chrome) / Math.Max(img.Height, 1)));
         Width = Math.Max(640, img.Width * fit + 24);
@@ -232,7 +275,11 @@ internal sealed class EditorWindow : Window
         surface.Focus();
     }
 
-    private void UpdateTitle() => Title = IOPath.GetFileName(path) + (IsDirty ? " *" : ""); // ED-05
+    private void UpdateTitle()
+    {
+        Title = IOPath.GetFileName(path) + (IsDirty ? " *" : ""); // ED-05
+        UpdateStatus(); // size (resize, crop) and folder (rename, save as) live there
+    }
 
     private void SyncTool()
     {
@@ -433,20 +480,42 @@ internal sealed class EditorWindow : Window
 /// <summary>Toolbar icons: small vector drawings (16 × 16), no icon font needed.</summary>
 internal static class Icons
 {
-    public static UIElement For(Tool t)
+    /// <summary>Paths take the Foreground of the button they sit in (white on the blue active tool, ED-34).</summary>
+    private static Path P(string data, bool fill = false, double stroke = 1.6, double opacity = 1)
     {
-        var fg = SystemColors.ControlTextBrush;
-        Path P(string data, bool fill = false, double stroke = 1.6, double opacity = 1) => new()
+        var p = new Path
         {
             Data = Geometry.Parse(data),
-            Stroke = fill ? null : fg,
-            Fill = fill ? fg : null,
             StrokeThickness = stroke,
             StrokeStartLineCap = PenLineCap.Round,
             StrokeEndLineCap = PenLineCap.Round,
             StrokeLineJoin = PenLineJoin.Round,
             Opacity = opacity,
         };
+        var fg = new System.Windows.Data.Binding(nameof(Control.Foreground))
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(ButtonBase), 1),
+        };
+        p.SetBinding(fill ? Shape.FillProperty : Shape.StrokeProperty, fg);
+        return p;
+    }
+
+    public static UIElement Trash()
+    {
+        var c = new Canvas { Width = 16, Height = 16 };
+        c.Children.Add(P("M2,4 H14 M6,4 V2 H10 V4 M3.5,4 L4.5,14.5 H11.5 L12.5,4"));
+        return new Viewbox { Child = c, Width = 16, Height = 16, Margin = new Thickness(10) };
+    }
+
+    public static UIElement Undo()
+    {
+        var c = new Canvas { Width = 16, Height = 16 };
+        c.Children.Add(P("M5,3 L2,6 L5,9 M2,6 H10 A4,4 0 0 1 10,14 H7"));
+        return new Viewbox { Child = c, Width = 16, Height = 16, Margin = new Thickness(10) };
+    }
+
+    public static UIElement For(Tool t)
+    {
         var c = new Canvas { Width = 16, Height = 16 };
         void Add(UIElement e) => c.Children.Add(e);
         switch (t)

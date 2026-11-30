@@ -36,6 +36,13 @@ internal sealed class EditorSurface : Canvas
     private static readonly Vector FieldInset = new(3, 1);
 
     public Rect? Crop { get; private set; }
+    /// <summary>Editor zoom: the crop size tag keeps its on-screen size at any zoom (ED-34).</summary>
+    public double ViewScale { get => viewScale; set { viewScale = Math.Max(value, 0.05); InvalidateVisual(); } }
+    private double viewScale = 1;
+    /// <summary>Pixel size of what Save writes: the applied crop, else the whole shot (status line, ED-35).</summary>
+    public (int Width, int Height) VisiblePixels => Pixels(Crop ?? Full);
+    private (int Width, int Height) Pixels(Rect r) =>
+        ((int)Math.Round(r.Width * Image.PixelWidth / Math.Max(Image.Width, 1)), (int)Math.Round(r.Height * Image.PixelHeight / Math.Max(Image.Height, 1)));
     public int ChangeCount { get; private set; }
     public Tool Tool { get => tool; set { tool = value; draft = null; Cursor = CursorFor(value); ToolChanged?.Invoke(); InvalidateVisual(); } }
     private Tool tool = Tool.Arrow; // default tool (ED "Tools")
@@ -89,17 +96,31 @@ internal sealed class EditorSurface : Canvas
         {
             var b = marks[s].Bounds;
             b.Inflate(4, 4);
-            var pen = new Pen(Brushes.White, 1) { DashStyle = new DashStyle(new double[] { 3, 3 }, 0) };
-            dc.DrawRectangle(null, new Pen(Brushes.Black, 1), b);
-            dc.DrawRectangle(null, pen, b);
+            dc.DrawRectangle(null, new Pen(Brand.B(Brand.Accent), 1.5 / viewScale) { DashStyle = new DashStyle(new double[] { 3, 2 }, 0) }, b);
         }
-        if (PendingCrop is { } p) // dim outside, dashed border
+        if (PendingCrop is { } p) // ED-34: outside dimmed in ink, dashed blue border, pixel size tag in blue
         {
             var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(Crop ?? Full), new RectangleGeometry(p));
-            dc.DrawGeometry(Colours.Brush(Colors.Black, 0.45), null, outside);
-            dc.DrawRectangle(null, new Pen(Brushes.Black, 1), p);
-            dc.DrawRectangle(null, new Pen(Brushes.White, 1) { DashStyle = new DashStyle(new double[] { 4, 3 }, 0) }, p);
+            dc.DrawGeometry(Colours.Brush(Brand.Ink, 0.55), null, outside);
+            var stroke = 2 / viewScale;
+            var inner = new Rect(p.X + stroke / 2, p.Y + stroke / 2, Math.Max(p.Width - stroke, 0), Math.Max(p.Height - stroke, 0));
+            dc.DrawRectangle(null, new Pen(Brand.B(Brand.Accent), stroke) { DashStyle = new DashStyle(new double[] { 3, 2 }, 0) }, inner);
+            DrawSizeTag(dc, p, ppd);
         }
+    }
+
+    /// <summary>"W × H" in pixels under the pending crop (above it, or inside, when there is no room).</summary>
+    private void DrawSizeTag(DrawingContext dc, Rect c, double ppd)
+    {
+        var (w, h) = Pixels(c);
+        var text = new FormattedText($"{w} × {h}", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(Brand.Mono, FontStyles.Normal, FontWeights.Medium, FontStretches.Normal), 10 / viewScale, Brushes.White, ppd);
+        double padX = 6 / viewScale, padY = 3 / viewScale, gap = 4 / viewScale;
+        var tag = new Rect(c.X, c.Bottom + gap, text.Width + 2 * padX, text.Height + 2 * padY);
+        if (tag.Bottom > Full.Bottom) tag.Y = c.Y - gap - tag.Height;
+        if (tag.Y < Full.Top) tag.Y = c.Bottom - gap - tag.Height; // no room outside: inside, bottom left
+        dc.DrawRectangle(Brand.B(Brand.Accent), null, tag);
+        dc.DrawText(text, new Point(tag.X + padX, tag.Y + padY));
     }
 
     /// <summary>Filtered copies, made on first use.</summary>
