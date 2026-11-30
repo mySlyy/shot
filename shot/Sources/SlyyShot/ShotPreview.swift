@@ -125,7 +125,7 @@ final class ShotPreview: NSObject {
 
     @objc private func copyImage() {
         Clipboard.copy(url)
-        NSSound(named: "Tink")?.play()
+        Clipboard.playCopySound()
         scheduleDismiss(after: 3)
     }
 

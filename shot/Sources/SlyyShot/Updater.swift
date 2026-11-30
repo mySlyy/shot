@@ -101,8 +101,7 @@ final class Updater {
             alert.addButton(withTitle: "Install and Relaunch")
             alert.addButton(withTitle: "Later")
             alert.addButton(withTitle: "Skip This Version")
-            NSApp.activate(ignoringOtherApps: true)
-            switch alert.runModal() {
+            switch Alerts.runInFront(alert) {
             case .alertFirstButtonReturn: install(release, version)
             case .alertThirdButtonReturn: Settings.skippedVersion = version.description
             default: break

@@ -134,6 +134,11 @@ final class Shooter {
 }
 
 enum Clipboard {
+    /// Copy feedback: the soft "Pop" (capture keeps "Tink"); off with Options > Play Sound.
+    static func playCopySound() {
+        if Settings.playSound { NSSound(named: "Pop")?.play() }
+    }
+
     /// One pasteboard item with PNG + TIFF and the file URL: pastes as an image in apps and as a file in Finder.
     @MainActor
     static func copy(_ url: URL) {
@@ -166,8 +171,17 @@ enum Alerts {
         a.informativeText = text
         a.addButton(withTitle: action)
         if let cancel { a.addButton(withTitle: cancel) }
+        return runInFront(a) == .alertFirstButtonReturn
+    }
+
+    /// Modal alert that stays in front: a menu bar app opened from its menu (the update check answers
+    /// seconds later) is not active, so a plain alert sank behind other apps' windows. Activate, then
+    /// lift the alert above normal and floating windows (ShotPreview) until it is answered.
+    static func runInFront(_ a: NSAlert) -> NSApplication.ModalResponse {
         NSApp.activate(ignoringOtherApps: true)
-        return a.runModal() == .alertFirstButtonReturn
+        a.window.level = .modalPanel
+        a.window.orderFrontRegardless()
+        return a.runModal()
     }
 
     static func openSettings(_ pane: String) {
