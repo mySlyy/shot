@@ -27,6 +27,8 @@ enum Settings {
     /// Highest shot number used (slyy-NNNNN.png).
     @Pref("lastShotNumber", 0) static var lastShotNumber: Int
     @Pref("shortcutsHintShown", false) static var shortcutsHintShown: Bool
+    /// Launch at Login default (on) applied: false = pending (new install, not yet run outside a DMG).
+    @Pref("launchAtLoginDefaultApplied", false) static var launchAtLoginDefaultApplied: Bool
     @Pref("cleanupAskedVersion", "") static var cleanupAskedVersion: String
     @Pref("skippedVersion", nil) static var skippedVersion: String?
     /// Editor > Resize Image (⇧⌘R): last percentage used, 75 until the first resize.
