@@ -26,6 +26,11 @@ enum Brand {
         NSColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
     }
 
+    /// `c` as a fixed sRGB colour for the current drawing appearance. Text attributes only get fixed colours:
+    /// a dynamic NSColor(name:dynamicProvider:) in an attributed string intermittently crashed CoreText
+    /// ("attempt to insert nil object", editor toolbar key letters, 2.7.0).
+    static func fixed(_ c: NSColor) -> NSColor { c.usingColorSpace(.sRGB) ?? c }
+
     static func ui(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: size, weight: weight) }
     static func mono(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { .monospacedSystemFont(ofSize: size, weight: weight) }
 
@@ -80,8 +85,14 @@ final class BrandButton: NSButton {
 
     override var title: String { didSet { restyle() } }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        restyle()
+    }
+
     private func restyle() {
-        let color = style == .primary ? NSColor.white : linkColor
+        var color = NSColor.white
+        if style == .link { effectiveAppearance.performAsCurrentDrawingAppearance { color = Brand.fixed(linkColor) } }
         var attrs: [NSAttributedString.Key: Any] = [.font: Brand.ui(13, .semibold), .foregroundColor: color]
         if style == .link { attrs[.underlineStyle] = NSUnderlineStyle.thick.rawValue; attrs[.underlineColor] = color }
         attributedTitle = NSAttributedString(string: title, attributes: attrs)
@@ -147,7 +158,7 @@ final class ToolButton: NSButton {
             tinted.draw(in: NSRect(x: (bounds.width - s.width) / 2, y: (bounds.height - s.height) / 2, width: s.width, height: s.height))
         }
         if let key {
-            let attrs: [NSAttributedString.Key: Any] = [.font: Brand.mono(8, .medium), .foregroundColor: isOn ? NSColor.white : Brand.onSurfaceMuted]
+            let attrs: [NSAttributedString.Key: Any] = [.font: Brand.mono(8, .medium), .foregroundColor: isOn ? NSColor.white : Brand.fixed(Brand.onSurfaceMuted)]
             let k = NSAttributedString(string: key.uppercased(), attributes: attrs)
             let s = k.size()
             k.draw(at: NSPoint(x: bounds.width - s.width - 3, y: isFlipped ? bounds.height - s.height - 1 : 1))

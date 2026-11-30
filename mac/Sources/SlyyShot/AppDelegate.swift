@@ -67,6 +67,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for url in urls { Editor.open(url) }
     }
 
+    /// Dock icon clicked (only shown while a window is open, APP-01): all shots to the front.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if Editor.hasOpenEditors { Editor.bringAllToFront() } else if ShortcutsWindow.isOpen { ShortcutsWindow.show() }
+        return false
+    }
+
     /// Slyy dot inside viewfinder corners; template image, so macOS tints it
     /// for light/dark menu bars.
     private static func menuBarIcon() -> NSImage {
@@ -209,5 +215,17 @@ final class ActionItem: NSMenuItem {
 
     @objc private func fire() {
         handler()
+    }
+}
+
+/// APP-01: menu bar only while no window is open. With an editor or Keyboard Shortcuts open the app is a
+/// regular app, so it shows in ⌘-Tab and the Dock and people can switch back to it; the last window
+/// closing makes it menu bar only again. The thumbnail and the capture overlay don't count.
+@MainActor
+enum DockPresence {
+    static func update() {
+        let policy: NSApplication.ActivationPolicy = Editor.hasOpenEditors || ShortcutsWindow.isOpen ? .regular : .accessory
+        guard NSApp.activationPolicy() != policy else { return }
+        NSApp.setActivationPolicy(policy)
     }
 }

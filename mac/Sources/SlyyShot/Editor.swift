@@ -879,6 +879,7 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         }
         let editor = Editor(url: url, image: image)
         editors.append(editor)
+        DockPresence.update() // before show(): activating a regular app puts it in ⌘-Tab
         editor.show()
     }
 
@@ -1406,6 +1407,7 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
 
     func windowWillClose(_ notification: Notification) {
         Editor.editors.removeAll { $0 === self }
+        DispatchQueue.main.async { DockPresence.update() } // after the window is gone
     }
 }
 

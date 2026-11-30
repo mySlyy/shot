@@ -217,7 +217,7 @@ final class ShortcutRecorder: NSButton {
         let none = Settings.shortcut(for: item) == nil
         let attrs: [NSAttributedString.Key: Any] = [
             .font: recording ? Brand.ui(12) : Brand.mono(12, .medium),
-            .foregroundColor: recording ? Brand.accent : none ? Brand.onSurfaceMuted : Brand.onSurface,
+            .foregroundColor: Brand.fixed(recording ? Brand.accent : none ? Brand.onSurfaceMuted : Brand.onSurface),
         ]
         let t = NSAttributedString(string: title, attributes: attrs)
         let size = t.size()
@@ -289,9 +289,14 @@ final class ShortcutsWindow: NSObject, NSWindowDelegate {
     static let hint = "Click a shortcut, then press the new keys (with ⌘, ⌥ or ⌃). ⌫ removes it, Esc cancels.\n"
         + "⌘⇧3/4/5 only work with macOS' own screenshot shortcuts switched off (Keyboard Shortcuts > Screenshots)."
 
+    /// Open (visible): counts for ⌘-Tab / Dock presence (APP-01).
+    static var isOpen: Bool { current?.window.isVisible == true }
+
     static func show() {
         let w = current ?? ShortcutsWindow()
         current = w
+        w.window.orderFront(nil) // visible first, so DockPresence counts it
+        DockPresence.update()
         NSApp.activate(ignoringOtherApps: true)
         w.window.makeKeyAndOrderFront(nil)
     }
@@ -369,5 +374,6 @@ final class ShortcutsWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         recorders.forEach { $0.stopRecording() } // never leave the hotkeys suspended
         say(Self.hint, error: false)
+        DispatchQueue.main.async { DockPresence.update() } // after the window is gone
     }
 }
