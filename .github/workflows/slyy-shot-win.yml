@@ -10,7 +10,7 @@ name: Slyy Shot for Windows
 #   AZURE_CLIENT_SECRET, TS_ENDPOINT, TS_ACCOUNT, TS_PROFILE. Without them the release is published as an
 #   UNSIGNED PRERELEASE: the in-app updater ignores prereleases and refuses unsigned installers, so an
 #   unsigned build is never installed automatically. The certificate subject must match
-#   Updater.PinnedSigners (O=Wapsol GmbH, issuer O=Microsoft Corporation); checked below.
+#   SignerPin.Pinned (Core) (CN/O=Wapsol GmbH, C=DE, issuer O=Microsoft Corporation, CN Microsoft ID Verified CS *); checked below.
 
 on:
   pull_request:
@@ -124,8 +124,13 @@ jobs:
           foreach ($f in (Get-ChildItem win\dist\*.exe) + (Get-ChildItem win\publish\*\SlyyShot.exe)) {
             $s = Get-AuthenticodeSignature $f.FullName
             if ($s.Status -ne 'Valid') { throw "$($f.Name): signature $($s.Status)" }
-            if ($s.SignerCertificate.Subject -notmatch '(^|, )O=("?)Wapsol GmbH\2(,|$)') { throw "$($f.Name): subject '$($s.SignerCertificate.Subject)' does not match Updater.PinnedSigners" }
-            if ($s.SignerCertificate.Issuer -notmatch '(^|, )O=("?)Microsoft Corporation\2(,|$)') { throw "$($f.Name): issuer '$($s.SignerCertificate.Issuer)' does not match Updater.PinnedSigners" }
+            # Same rule as SignerPin.Pinned / SignerPin.Matches (Core): subject CN, O, C exact; issuer O exact, issuer CN prefix.
+            $c = $s.SignerCertificate
+            $sub = $c.SubjectName.Decode('UseNewLines') -split "`n" | ForEach-Object { $_.Trim() }
+            $iss = $c.IssuerName.Decode('UseNewLines') -split "`n" | ForEach-Object { $_.Trim() }
+            $ok = ($sub -contains 'CN=Wapsol GmbH') -and ($sub -contains 'O=Wapsol GmbH') -and ($sub -contains 'C=DE') `
+              -and ($iss -contains 'O=Microsoft Corporation') -and (@($iss | Where-Object { $_ -like 'CN=Microsoft ID Verified CS *' }).Count -gt 0)
+            if (-not $ok) { throw "$($f.Name): '$($c.Subject)' / '$($c.Issuer)' does not match SignerPin.Pinned (Core)" }
           }
 
       - name: SHA256SUMS

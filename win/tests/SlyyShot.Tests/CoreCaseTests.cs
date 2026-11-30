@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SlyyShot.Core;
@@ -147,4 +148,22 @@ public class CoreTests
     [Fact] // T-CORE-093 UPD-01
     public void InstallerNamePerArch() =>
         Assert.Equal("SlyyShot-Setup-0.1.0-arm64.exe", ReleaseFeed.InstallerName(new AppVersion(0, 1, 0), "arm64"));
+}
+
+/// <summary>T-CORE-1xx: update signer pin (UPD-07).</summary>
+public class SignerPinTests
+{
+    private static X500DistinguishedName Dn(string s) => new(s);
+    private const string Issuer = "CN=Microsoft ID Verified CS EOC CA 01, O=Microsoft Corporation, C=US";
+
+    [Theory]
+    [InlineData("T-CORE-100", "CN=Wapsol GmbH, O=Wapsol GmbH, L=Hamburg, C=DE", Issuer, true)]
+    [InlineData("T-CORE-101", "CN=Wapsol GmbH, O=Wapsol GmbH, C=US", Issuer, false)]                 // other country
+    [InlineData("T-CORE-102", "CN=Evil, O=Wapsol GmbH, C=DE", Issuer, false)]                        // other CN
+    [InlineData("T-CORE-103", "CN=Wapsol GmbH, O=Wapsol GmbH Ltd, C=DE", Issuer, false)]             // other O
+    [InlineData("T-CORE-104", "CN=Wapsol GmbH, O=Wapsol GmbH, C=DE", "CN=Some CA, O=Microsoft Corporation, C=US", false)] // other issuing CA
+    [InlineData("T-CORE-105", "CN=Wapsol GmbH, O=Wapsol GmbH, C=DE", "CN=Microsoft ID Verified CS EOC CA 02, O=Evil Corp, C=US", false)]
+    [InlineData("T-CORE-106", "CN=Wapsol GmbH, O=Wapsol GmbH, O=Other, C=DE", Issuer, false)]        // duplicated O
+    public void Pin(string id, string subject, string issuer, bool expect) =>
+        Assert.True(expect == SignerPin.IsPinned(Dn(subject), Dn(issuer)), id);
 }

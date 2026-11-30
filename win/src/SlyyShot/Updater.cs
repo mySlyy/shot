@@ -21,13 +21,6 @@ namespace SlyyShot;
 /// </summary>
 internal sealed class Updater
 {
-    /// <summary>
-    /// UPD-07 pinned signer: subject O and CN of the code-signing certificate (Azure Trusted Signing, identity
-    /// validation of Wapsol GmbH) and the issuer organisation. Rotating identity: add the new one here and release
-    /// that with the old certificate first, else installed copies refuse the update.
-    /// </summary>
-    internal static readonly (string SubjectOrg, string IssuerOrg)[] PinnedSigners = { ("Wapsol GmbH", "Microsoft Corporation") };
-
     private static readonly HttpClient Http = CreateClient();
     private bool checking;
 
@@ -143,21 +136,8 @@ internal sealed class Updater
         try { cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(file)); }
 #pragma warning restore SYSLIB0057
         catch (CryptographicException) { throw new UpdateException("The download is not signed; nothing installed."); }
-        var subjectOrg = Rdn(cert.SubjectName, "O");
-        var issuerOrg = Rdn(cert.IssuerName, "O");
-        if (!PinnedSigners.Any(p => p.SubjectOrg == subjectOrg && p.IssuerOrg == issuerOrg))
-            throw new UpdateException($"The download is signed by \"{subjectOrg}\", not by Slyy Shot's publisher; nothing installed.");
-    }
-
-    /// <summary>First value of an RDN (e.g. "O") in a distinguished name.</summary>
-    internal static string? Rdn(X500DistinguishedName dn, string key)
-    {
-        foreach (var part in dn.Decode(X500DistinguishedNameFlags.UseNewLines).Split('\n'))
-        {
-            var p = part.Trim();
-            if (p.StartsWith(key + "=", StringComparison.Ordinal)) return p[(key.Length + 1)..].Trim('"');
-        }
-        return null;
+        if (!SignerPin.IsPinned(cert.SubjectName, cert.IssuerName))
+            throw new UpdateException($"The download is signed by \"{SignerPin.Rdn(cert.SubjectName, "O")}\", not by Slyy Shot's publisher; nothing installed.");
     }
 
     /// <summary>Leftover update downloads (UPD-08): removed on the next start.</summary>

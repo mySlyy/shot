@@ -35,8 +35,8 @@ Azure Trusted Signing (Wapsol GmbH identity validation), about 9 € / month. Se
 yourself (`! gh secret set NAME -R mySlyy/shot`). Until then releases are unsigned prereleases:
 SmartScreen warns, the updater offers nothing.
 
-The updater pins the signer in `Updater.PinnedSigners` (certificate subject O=Wapsol GmbH, issuer
-O=Microsoft Corporation); CI checks every signed file against it. Change the pin only by adding the new
+The updater pins the signer in `SignerPin.Pinned (Core)` (subject CN and O = Wapsol GmbH, C = DE; issuer
+O = Microsoft Corporation, CN = Microsoft ID Verified CS …); CI checks every signed file against it. Change the pin only by adding the new
 signer, releasing that with the old one first (same rule as the Mac app).
 
 ## Man-in-the-middle risk
