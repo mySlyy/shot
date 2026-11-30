@@ -14,7 +14,7 @@ optionally with `SIGN_IDENTITY` (keychain identity; else ad-hoc). Releases: CI o
 ## Layout
 
 - `mac/` macOS app (Swift/AppKit), tags `slyy-shot-v*`
-- `win/` Windows app (C#/.NET, planned), tags `slyy-shot-win-v*`
+- `win/` Windows app (C#/.NET 10 WPF, MVP), tags `slyy-shot-win-v*`, see `win/README.md`
 - `specs/` behaviour spec shared by both apps (parity checklist)
 
 ## Installation

@@ -3,3 +3,9 @@ mac/.build/
 mac/dist/
 .swiftpm/
 .DS_Store
+
+# Windows app build output (win/)
+win/**/bin/
+win/**/obj/
+win/publish/
+win/dist/

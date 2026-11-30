@@ -21,17 +21,17 @@ removable.
 
 | Id | Requirement | Mac | Win |
 |---|---|---|---|
-| SC-07 | Per action key `shortcut.<action>`: missing = default, empty = removed by the user, else {keyCode, modifiers, key}. Key codes are platform-native; not portable between Mac and Win. | yes | - |
+| SC-07 | Per action key `shortcut.<action>`: missing = default, empty = removed by the user, else {keyCode, modifiers, key}. Key codes are platform-native; not portable between Mac and Win. | yes | impl |
 
 ## Keyboard Shortcuts window (Options > Keyboard Shortcuts…)
 
 | Id | Requirement | Mac | Win |
 |---|---|---|---|
-| SC-08 | One row per mappable action: label, recorder button (shows the shortcut or "None"), "Default" button (tooltip "Back to <default>"). | yes | - |
-| SC-09 | Click the recorder ("Type shortcut…"), press keys. Esc cancels, Backspace/Delete removes the shortcut. | yes | - |
-| SC-10 | Needs ⌘/⌥/⌃ (Win: Ctrl/Alt), or an F-key alone. Shift alone is refused ("Add ⌘, ⌥ or ⌃ to the key (or use an F-key)."), recording continues. | yes | - |
-| SC-11 | While recording, all global shortcuts are suspended; always resumed when recording ends or the window closes. | yes | - |
-| SC-12 | Conflict with another Slyy Shot shortcut (incl. Edit Last Shot): refused, "<keys> is already used for <action>." | yes | - |
-| SC-13 | Refused by the OS (taken by another app): old shortcut restored, "<keys> is taken by another app; pick other keys." | yes | - |
-| SC-14 | Errors shown in red with a beep; success restores the hint text. | yes | - |
-| SC-15 | Display: modifiers in order ⌃⌥⇧⌘ then key (F-keys, Space, arrows by name). Win: "Ctrl+Alt+Shift+Key". | yes | - |
+| SC-08 | One row per mappable action: label, recorder button (shows the shortcut or "None"), "Default" button (tooltip "Back to <default>"). | yes | impl |
+| SC-09 | Click the recorder ("Type shortcut…"), press keys. Esc cancels, Backspace/Delete removes the shortcut. | yes | impl |
+| SC-10 | Needs ⌘/⌥/⌃ (Win: Ctrl/Alt), or an F-key alone. Shift alone is refused ("Add ⌘, ⌥ or ⌃ to the key (or use an F-key)."), recording continues. | yes | impl |
+| SC-11 | While recording, all global shortcuts are suspended; always resumed when recording ends or the window closes. | yes | impl |
+| SC-12 | Conflict with another Slyy Shot shortcut (incl. Edit Last Shot): refused, "<keys> is already used for <action>." | yes | impl |
+| SC-13 | Refused by the OS (taken by another app): old shortcut restored, "<keys> is taken by another app; pick other keys." | yes | impl |
+| SC-14 | Errors shown in red with a beep; success restores the hint text. | yes | impl |
+| SC-15 | Display: modifiers in order ⌃⌥⇧⌘ then key (F-keys, Space, arrows by name). Win: "Ctrl+Alt+Shift+Key". | yes | impl |
