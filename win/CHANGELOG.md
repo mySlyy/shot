@@ -1,5 +1,10 @@
 # Slyy Shot for Windows changelog
 
+## 0.1.1
+
+- Editor: Pixelate is hardened against "depixelation" tools (blurred first, random brightness
+  per block), same as Slyy Shot 2.6.5 for the Mac.
+
 ## 0.1.0
 
 First Windows version (MVP), same functions as Slyy Shot 2.6.4 for the Mac:
