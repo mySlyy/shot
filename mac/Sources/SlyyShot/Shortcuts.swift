@@ -187,18 +187,41 @@ final class ShortcutRecorder: NSButton {
         didSet {
             guard recording != oldValue else { return }
             if recording { HotKeys.shared.suspend() } else { HotKeys.shared.resume() }
+            if recording { failed = false }
             refresh()
         }
     }
+    /// SC-16: red frame after a rejected shortcut (conflict, taken), until the next recording.
+    var failed = false { didSet { needsDisplay = true } }
 
     init(item: ShortcutAction) {
         self.item = item
         super.init(frame: .zero)
-        bezelStyle = .rounded
-        setButtonType(.momentaryPushIn)
+        isBordered = false // SC-16: square key cap, mono keys; blue 2 px frame while recording
+        setButtonType(.momentaryChange)
+        focusRingType = .none // the blue recording frame shows focus
         target = self
         action = #selector(clicked)
         refresh()
+    }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 150, height: 28) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Brand.surface.setFill()
+        bounds.fill()
+        let frame = NSBezierPath(rect: bounds.insetBy(dx: recording || failed ? 1 : 0.5, dy: recording || failed ? 1 : 0.5))
+        frame.lineWidth = recording || failed ? 2 : 1
+        (recording ? Brand.accent : failed ? Brand.error : Brand.surfaceRule).setStroke()
+        frame.stroke()
+        let none = Settings.shortcut(for: item) == nil
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: recording ? Brand.ui(12) : Brand.mono(12, .medium),
+            .foregroundColor: recording ? Brand.accent : none ? Brand.onSurfaceMuted : Brand.onSurface,
+        ]
+        let t = NSAttributedString(string: title, attributes: attrs)
+        let size = t.size()
+        t.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
     }
 
     required init?(coder: NSCoder) {
@@ -207,6 +230,7 @@ final class ShortcutRecorder: NSButton {
 
     func refresh() {
         title = recording ? "Type shortcut…" : (Settings.shortcut(for: item)?.display ?? "None")
+        needsDisplay = true
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -287,11 +311,11 @@ final class ShortcutsWindow: NSObject, NSWindowDelegate {
         var rows: [[NSView]] = []
         for action in ShortcutAction.allCases {
             let recorder = ShortcutRecorder(item: action)
-            recorder.onRecord = { [weak self] s in self?.report(ShortcutRegistry.change(action, to: s), s) }
+            recorder.onRecord = { [weak self] s in self?.report(ShortcutRegistry.change(action, to: s), s, for: action) }
             recorder.onInvalid = { [weak self] in self?.say("Add ⌘, ⌥ or ⌃ to the key (or use an F-key).", error: true) }
             recorder.widthAnchor.constraint(equalToConstant: 150).isActive = true
             recorders.append(recorder)
-            let reset = NSButton(title: "Default", target: self, action: #selector(resetClicked(_:)))
+            let reset = BrandButton("Default", style: .link, target: self, action: #selector(resetClicked(_:)))
             reset.tag = Int(action.rawValue)
             reset.toolTip = "Back to \(action.defaultShortcut.display)"
             let controls = NSStackView(views: [recorder, reset]) // one cell: "Default" stays next to the recorder
@@ -322,21 +346,23 @@ final class ShortcutsWindow: NSObject, NSWindowDelegate {
     @objc private func resetClicked(_ sender: NSButton) {
         guard let action = ShortcutAction(rawValue: UInt32(sender.tag)) else { return }
         recorders.forEach { $0.stopRecording() }
-        report(ShortcutRegistry.reset(action), action.defaultShortcut)
+        report(ShortcutRegistry.reset(action), action.defaultShortcut, for: action)
     }
 
-    private func report(_ change: ShortcutRegistry.Change, _ s: Shortcut?) {
-        recorders.forEach { $0.refresh() }
+    private func report(_ change: ShortcutRegistry.Change, _ s: Shortcut?, for action: ShortcutAction? = nil) {
+        recorders.forEach { $0.refresh(); $0.failed = false }
         switch change {
         case .saved: say(Self.hint, error: false)
         case .conflict(let other): say("\(s?.display ?? "") is already used for \(other).", error: true)
         case .taken: say("\(s?.display ?? "") is taken by another app; pick other keys.", error: true)
         }
+        if case .saved = change { return }
+        recorders.first { $0.item == action }?.failed = true // SC-16: red frame on the row that failed
     }
 
     private func say(_ text: String, error: Bool) {
         message.stringValue = text
-        message.textColor = error ? .systemRed : .secondaryLabelColor
+        message.textColor = error ? Brand.error : .secondaryLabelColor
         if error { NSSound.beep() }
     }
 

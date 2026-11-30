@@ -9,6 +9,7 @@ Mac: `mac/Sources/SlyyShot/AppDelegate.swift`, `SlyyShotApp.swift`, `Settings.sw
 | APP-01 | Tray-only app: no Dock / taskbar button, no main window. Single instance. | yes | impl |
 | APP-02 | Tray icon: viewfinder corners with a dot, monochrome, follows light/dark theme. Tooltip "Slyy Shot". | yes | impl |
 | APP-03 | Images opened from the file manager (Open With, drop on app icon) open each in an editor. Types: PNG, JPEG, TIFF, HEIC, GIF, BMP. | yes | impl |
+| APP-05 | App icon: ink rounded square, white viewfinder corners, blue dot (`mac/scripts/make_icon.py`; Win .ico from it). | yes | impl |
 | APP-04 | Hidden app menu gives editor windows their shortcuts (Save, Save As, Trash, Close, Undo, Cut/Copy/Paste/Select All, Resize). Windows: editor-window key bindings instead. | yes | n/a |
 
 ## Tray menu (rebuilt on every open, in this order)

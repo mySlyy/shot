@@ -1,5 +1,14 @@
 # Slyy Shot for Windows changelog
 
+## 0.2.0
+
+- New look in Slyy colours, same as Slyy Shot 2.7.0 for the Mac: dark thumbnail panel with the
+  file name and pixel size, square editor tools with their key letter, the active tool and Save
+  in blue, a status line with size, zoom, type and folder, crop selection in blue with its pixel
+  size, shortcuts as key caps.
+- New app icon and installer images with the blue Slyy dot.
+- Uses Windows' own fonts (Segoe UI, Cascadia Mono / Consolas): no download size added for fonts.
+
 ## 0.1.3
 
 - Editor: Pixelate is hardened against "depixelation" tools (blurred first, random brightness

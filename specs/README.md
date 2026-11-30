@@ -15,6 +15,7 @@ verified on that platform, `-` open, `n/a` not applicable.
 | [004-preview](004-preview.md) | floating thumbnail after a capture |
 | [005-editor](005-editor.md) | annotation editor: tools, marks, colours, save / copy / trash / rename |
 | [006-updates](006-updates.md) | self-update, signature pinning, releases |
+| [007-look](007-look.md) | Slyy CI: colours, OS fonts, buttons, icon |
 
 ## Platform mapping
 

@@ -235,7 +235,7 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         if let i = selected, i != editingIndex, marks.indices.contains(i) {
             let outline = NSBezierPath(rect: marks[i].bounds.insetBy(dx: -5, dy: -5))
             outline.setLineDash([4, 3], count: 2, phase: 0)
-            NSColor.controlAccentColor.setStroke()
+            Brand.accent.setStroke()
             outline.stroke()
         }
         if let c = draftCrop ?? crop {
@@ -251,15 +251,36 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
                 NSGraphicsContext.restoreGraphicsState()
                 return
             }
-            // Pending selection: dim the outside, dashed border.
-            NSColor.black.withAlphaComponent(0.55).setFill()
+            // Pending selection (ED-34): outside dimmed in ink, dashed blue border, pixel size tag in blue.
+            Brand.ink.withAlphaComponent(0.55).setFill()
             shade.fill()
-            let border = NSBezierPath(rect: c)
-            border.lineWidth = 1
-            NSColor.white.setStroke()
-            border.setLineDash([5, 4], count: 2, phase: 0)
+            let border = NSBezierPath(rect: c.insetBy(dx: 1, dy: 1))
+            border.lineWidth = 2
+            Brand.accent.setStroke()
+            border.setLineDash([6, 4], count: 2, phase: 0)
             border.stroke()
+            drawSizeTag(for: c)
         }
+    }
+
+    /// "W × H" in pixels under the pending crop (above it when there is no room), blue tag, white mono text.
+    /// Scaled against the view magnification so it reads the same at any zoom.
+    private func drawSizeTag(for c: CGRect) {
+        let px = pixelSize
+        let sx = CGFloat(px.width) / max(bounds.width, 1)
+        let sy = CGFloat(px.height) / max(bounds.height, 1)
+        let label = "\(Int((c.width * sx).rounded())) × \(Int((c.height * sy).rounded()))"
+        let zoom = max(enclosingScrollView?.magnification ?? 1, 0.05)
+        let attrs: [NSAttributedString.Key: Any] = [.font: Brand.mono(10 / zoom, .medium), .foregroundColor: NSColor.white]
+        let text = NSAttributedString(string: label, attributes: attrs)
+        let t = text.size()
+        let padX = 6 / zoom, padY = 3 / zoom, gap = 4 / zoom
+        var tag = NSRect(x: c.minX, y: c.minY - gap - t.height - 2 * padY, width: t.width + 2 * padX, height: t.height + 2 * padY)
+        if tag.minY < bounds.minY { tag.origin.y = c.maxY + gap }
+        if tag.maxY > bounds.maxY { tag.origin.y = c.minY + gap } // no room outside: inside, bottom left
+        Brand.accent.setFill()
+        tag.fill()
+        text.draw(at: NSPoint(x: tag.minX + padX, y: tag.minY + padY))
     }
 
     /// The shot (always 100% opaque, on screen and in Copy/Save), then the marks.
@@ -925,9 +946,11 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
     private let canvas: EditorCanvas
     private let stage: FloatingStage
     private let scroll = NSScrollView()
-    private let tools = NSSegmentedControl()
+    private var toolButtons: [ToolButton] = []
     private let colors = NSPopUpButton(frame: .zero, pullsDown: true)
-    private let widths = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let widths = WidthPicker()
+    /// ED-35: size, zoom, type, folder in mono on an ink line under the shot; crop hint while Crop is active.
+    private let status = NSTextField(labelWithString: "")
     private static let widthSteps: [CGFloat] = [2, 4, 8]
     /// Apple's 12 system colors, fixed light-mode sRGB values: an exported shot looks the same in dark mode.
     static let palette: [(name: String, color: NSColor)] = [
@@ -957,8 +980,8 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         }
     }
 
-    /// Editor background around the shot: the former solid grey at 70% opacity (30% transparent).
-    static let canvasBackground = NSColor(white: 0.18, alpha: 0.7)
+    /// Editor background around the shot: ink at 70% opacity (30% transparent), ED-04.
+    static let canvasBackground = Brand.ink.withAlphaComponent(0.7)
 
     /// Borderless filled panel (honors the fill's alpha).
     private static func panel(_ fill: NSColor) -> NSBox {
@@ -989,32 +1012,27 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         window.minSize = NSSize(width: 560, height: 320)
         setURL(url)
         buildUI()
-        canvas.onChange = { [weak self] in self?.updateTitle() }
-        canvas.onToolChange = { [weak self] t in self?.tools.selectedSegment = t.rawValue }
+        canvas.onChange = { [weak self] in self?.updateTitle(); self?.updateStatus() }
+        canvas.onToolChange = { [weak self] t in self?.showTool(t) }
         canvas.onSelectionChange = { [weak self] mark in
             guard let self, let mark else { return }
             self.showColor(mark.color)
             let steps = Editor.widthSteps
-            self.widths.selectItem(at: steps.indices.min { abs(steps[$0] - mark.width) < abs(steps[$1] - mark.width) } ?? 1)
+            self.widths.select(steps.indices.min { abs(steps[$0] - mark.width) < abs(steps[$1] - mark.width) } ?? 1)
         }
         window.onTitleClick = { [weak self] rect in self?.showRename(at: rect) }
     }
 
     private func buildUI() {
-        tools.segmentCount = Tool.allCases.count
-        tools.trackingMode = .selectOne
+        // ED-34: 12 square tool buttons, key letter in mono, active tool blue.
         for t in Tool.allCases {
-            if let img = NSImage(systemSymbolName: t.symbol, accessibilityDescription: t.title) {
-                tools.setImage(img, forSegment: t.rawValue)
-            } else {
-                tools.setLabel(String(t.title.prefix(1)), forSegment: t.rawValue)
-            }
-            tools.setToolTip(t.title, forSegment: t.rawValue)
-            tools.setWidth(30, forSegment: t.rawValue)
+            let b = ToolButton(symbol: t.symbol, label: t.title, key: t.key, target: self, action: #selector(toolChanged(_:)))
+            b.tag = t.rawValue
+            toolButtons.append(b)
         }
-        tools.selectedSegment = canvas.tool.rawValue
-        tools.target = self
-        tools.action = #selector(toolChanged(_:))
+        let tools = NSStackView(views: toolButtons)
+        tools.spacing = 2
+        showTool(canvas.tool)
 
         // Color: pull-down of the 12 palette swatches (item 0 is the button face), no color panel.
         colors.addItem(withTitle: "")
@@ -1027,28 +1045,36 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         colors.toolTip = "Color"
         showColor(canvas.color)
 
-        widths.addItems(withTitles: ["Thin", "Medium", "Thick"])
-        widths.selectItem(at: 1)
-        widths.target = self
-        widths.action = #selector(widthChanged(_:))
-        widths.toolTip = "Line width / text and number size"
+        widths.select(1)
+        widths.onChange = { [weak self] i in self?.widthChanged(i) }
 
-        let undo = NSButton(title: "Undo", target: self, action: #selector(undoMark(_:)))
-        let copy = NSButton(title: "Copy", target: self, action: #selector(copy(_:)))
-        let save = NSButton(title: "Save", target: self, action: #selector(saveDocument(_:)))
-        let delete = NSButton(title: "Delete", target: self, action: #selector(deleteShot(_:)))
-        save.bezelColor = .controlAccentColor
-        undo.toolTip = "Undo (⌘Z)"
+        // Undo and Delete as icons, Copy as a link, Save the only filled (blue) button.
+        let undo = ToolButton(symbol: "arrow.uturn.backward", label: "Undo (⌘Z)", side: 36, target: self, action: #selector(undoMark(_:)))
+        let delete = ToolButton(symbol: "trash", label: "Move the shot to the Trash and close", side: 36, target: self, action: #selector(deleteShot(_:)))
+        let copy = BrandButton("Copy", style: .link, target: self, action: #selector(copy(_:)))
+        let save = BrandButton("Save", style: .primary, target: self, action: #selector(saveDocument(_:)))
         copy.toolTip = "Copy image (⌘C)"
         save.toolTip = "Save (⌘S); Save As: ⇧⌘S"
-        delete.toolTip = "Move the shot to the Trash and close"
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let bar = NSStackView(views: [tools, colors, widths, spacer, undo, delete, copy, save])
+        let divider = NSBox()
+        divider.boxType = .custom
+        divider.fillColor = Brand.surfaceRule
+        divider.borderWidth = 0
+        divider.widthAnchor.constraint(equalToConstant: 1).isActive = true
+        divider.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        let bar = NSStackView(views: [tools, divider, colors, widths, spacer, undo, delete, copy, save])
         bar.orientation = .horizontal
-        bar.spacing = 8
-        bar.edgeInsets = NSEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
+        bar.spacing = 10
+        bar.setCustomSpacing(14, after: copy)
+        bar.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 12)
+
+        status.font = Brand.mono(11)
+        status.textColor = Brand.onInk
+        status.lineBreakMode = .byTruncatingMiddle
+        status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let statusBackground = Self.panel(Brand.ink)
 
         scroll.contentView = CenteringClipView()
         scroll.documentView = stage
@@ -1064,10 +1090,11 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         scroll.drawsBackground = false
         scroll.contentView.drawsBackground = false
         let canvasBackground = Self.panel(Self.canvasBackground)
-        let barBackground = Self.panel(.windowBackgroundColor) // solid toolbar strip, adapts to light/dark
+        let barBackground = Self.panel(Brand.surface) // solid toolbar strip, white / near-black
+        let barRule = Self.panel(Brand.surfaceRule)
 
         let content = NSView()
-        for v in [canvasBackground, barBackground, bar, scroll] as [NSView] {
+        for v in [canvasBackground, barBackground, barRule, bar, scroll, statusBackground, status] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(v)
         }
@@ -1083,16 +1110,58 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
             bar.topAnchor.constraint(equalTo: content.topAnchor),
             bar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: bar.bottomAnchor),
+            barRule.topAnchor.constraint(equalTo: bar.bottomAnchor),
+            barRule.heightAnchor.constraint(equalToConstant: 1),
+            barRule.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            barRule.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: barRule.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            scroll.bottomAnchor.constraint(equalTo: statusBackground.topAnchor),
+            statusBackground.heightAnchor.constraint(equalToConstant: Self.statusHeight),
+            statusBackground.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            statusBackground.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            statusBackground.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            status.centerYAnchor.constraint(equalTo: statusBackground.centerYAnchor),
+            status.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
+            status.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -14),
         ])
         window.contentView = content
+        NotificationCenter.default.addObserver(self, selector: #selector(zoomChanged), name: NSScrollView.didEndLiveMagnifyNotification, object: scroll)
+        let stageCropChange = canvas.onCropChange // the stage moves its shadow; the status line shows the new size
+        canvas.onCropChange = { [weak self] in stageCropChange?(); self?.updateStatus() }
+        let stageSizeChange = canvas.onSizeChange
+        canvas.onSizeChange = { [weak self] in stageSizeChange?(); self?.updateStatus() }
+        updateStatus()
+    }
+
+    static let statusHeight: CGFloat = 26
+
+    /// Toolbar shows `t` as the active tool; the status line shows the crop hint while Crop is active.
+    private func showTool(_ t: Tool) {
+        for b in toolButtons { b.isOn = b.tag == t.rawValue }
+        updateStatus()
+    }
+
+    @objc private func zoomChanged() { updateStatus() }
+
+    /// ED-35: "1440 × 900 px   100 %   PNG   ~/Pictures/Slyy Shot", plus the crop hint while cropping.
+    private func updateStatus() {
+        let px = canvas.pixelSize
+        let shown: (Int, Int) = {
+            guard let c = canvas.crop else { return (px.width, px.height) }
+            let sx = CGFloat(px.width) / max(canvas.bounds.width, 1), sy = CGFloat(px.height) / max(canvas.bounds.height, 1)
+            return (Int((c.width * sx).rounded()), Int((c.height * sy).rounded()))
+        }()
+        let folder = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
+        var parts = ["\(shown.0) × \(shown.1) px", "\(Int((scroll.magnification * 100).rounded())) %",
+                     url.pathExtension.uppercased(), folder]
+        if canvas.tool == .crop { parts.append("Return applies · Esc cancels") }
+        status.stringValue = parts.filter { !$0.isEmpty }.joined(separator: "    ")
     }
 
     private func show() {
-        let barHeight: CGFloat = 44
+        let barHeight: CGFloat = 53 + Self.statusHeight // toolbar + rule + status line
         let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let img = stage.frame.size // shot + shadow margin
         let fit = min(1, (visible.width * 0.85) / max(img.width, 1), (visible.height * 0.85 - barHeight) / max(img.height, 1))
@@ -1107,6 +1176,7 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
             window.center()
         }
         scroll.magnification = fit
+        updateStatus()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(canvas)
@@ -1118,8 +1188,8 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
 
     // MARK: Actions (buttons + the Edit/File menu via the responder chain)
 
-    @objc private func toolChanged(_ sender: NSSegmentedControl) {
-        if let t = Tool(rawValue: sender.selectedSegment) { canvas.tool = t }
+    @objc private func toolChanged(_ sender: NSButton) {
+        if let t = Tool(rawValue: sender.tag) { canvas.tool = t }
         window.makeFirstResponder(canvas)
     }
 
@@ -1132,8 +1202,8 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         canvas.updateSelection { $0.color = c }
     }
 
-    @objc private func widthChanged(_ sender: NSPopUpButton) {
-        let w = Editor.widthSteps[max(0, min(2, sender.indexOfSelectedItem))]
+    private func widthChanged(_ index: Int) {
+        let w = Editor.widthSteps[max(0, min(2, index))]
         canvas.lineWidth = w
         canvas.updateSelection { $0.width = w }
     }
@@ -1331,6 +1401,7 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         url = new
         window.title = new.lastPathComponent
         window.representedURL = new
+        if window.contentView != nil { updateStatus() }
     }
 
     func windowWillClose(_ notification: Notification) {
