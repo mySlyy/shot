@@ -1,0 +1,14 @@
+# Slyy Shot for Windows changelog
+
+## 0.1.0
+
+First Windows version (MVP), same functions as Slyy Shot 2.6.4 for the Mac:
+
+- Capture area (Ctrl+Shift+5), window (Ctrl+Shift+4) and screen (Ctrl+Shift+3) from the
+  notification-area icon or the keyboard; shortcuts mappable under Options > Keyboard Shortcuts….
+- Shots saved as slyy-NNNNN.png in Pictures\Slyy Shot and copied to the clipboard; thumbnail
+  with Edit / Copy / Show after each capture.
+- Editor: arrow, box, ellipse, highlight, text (Shift+Enter for a new line), numbers, ✓ / ✗,
+  pixelate, blur, crop; 12 colours, 3 widths; undo, copy, save, save as, resize (Ctrl+Shift+R),
+  move to Recycle Bin (Ctrl+D), rename (F2).
+- Launch at Login on by default; self-update with signature check (once releases are signed).

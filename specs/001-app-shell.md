@@ -6,10 +6,10 @@ Mac: `mac/Sources/SlyyShot/AppDelegate.swift`, `SlyyShotApp.swift`, `Settings.sw
 
 | Id | Requirement | Mac | Win |
 |---|---|---|---|
-| APP-01 | Tray-only app: no Dock / taskbar button, no main window. Single instance. | yes | - |
-| APP-02 | Tray icon: viewfinder corners with a dot, monochrome, follows light/dark theme. Tooltip "Slyy Shot". | yes | - |
-| APP-03 | Images opened from the file manager (Open With, drop on app icon) open each in an editor. Types: PNG, JPEG, TIFF, HEIC, GIF, BMP. | yes | - |
-| APP-04 | Hidden app menu gives editor windows their shortcuts (Save, Save As, Trash, Close, Undo, Cut/Copy/Paste/Select All, Resize). Windows: editor-window key bindings instead. | yes | - |
+| APP-01 | Tray-only app: no Dock / taskbar button, no main window. Single instance. | yes | impl |
+| APP-02 | Tray icon: viewfinder corners with a dot, monochrome, follows light/dark theme. Tooltip "Slyy Shot". | yes | impl |
+| APP-03 | Images opened from the file manager (Open With, drop on app icon) open each in an editor. Types: PNG, JPEG, TIFF, HEIC, GIF, BMP. | yes | impl |
+| APP-04 | Hidden app menu gives editor windows their shortcuts (Save, Save As, Trash, Close, Undo, Cut/Copy/Paste/Select All, Resize). Windows: editor-window key bindings instead. | yes | n/a |
 
 ## Tray menu (rebuilt on every open, in this order)
 
@@ -63,6 +63,6 @@ Shown shortcut texts follow the current mapping (003).
 
 | Id | Requirement | Mac | Win |
 |---|---|---|---|
-| ALR-01 | Every alert activates the app and stays above other apps' windows and the thumbnail until answered (menu bar apps are not active when the menu closes). | yes | - |
-| ALR-02 | Once per user: hint that the OS screenshot keys may be taken (Mac: switch off macOS Screenshots shortcuts; Win: Win+Shift+S / PrintScreen belong to Snipping Tool), buttons "Open Keyboard Shortcuts" / "Later". | yes | - |
-| ALR-03 | Once per installed version: offer to trash leftover installers (`SlyyShot-*.dmg/.zip` in Downloads; Win: `SlyyShot-*Setup*.exe`), "Clean Up" / "Keep". | yes | - |
+| ALR-01 | Every alert activates the app and stays above other apps' windows and the thumbnail until answered (menu bar apps are not active when the menu closes). | yes | impl |
+| ALR-02 | Once per user: hint that the OS screenshot keys may be taken (Mac: switch off macOS Screenshots shortcuts; Win: Win+Shift+S / PrintScreen belong to Snipping Tool), buttons "Open Keyboard Shortcuts" / "Later". | yes | impl |
+| ALR-03 | Once per installed version: offer to trash leftover installers (`SlyyShot-*.dmg/.zip` in Downloads; Win: `SlyyShot-*Setup*.exe`), "Clean Up" / "Keep". | yes | impl |

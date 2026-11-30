@@ -1,0 +1,79 @@
+{
+  "description": "SlyyShot.Core cases (spec ids in 'spec'). Run by tests/SlyyShot.Tests/CoreCaseTests.cs on any OS.",
+  "naming": [
+    { "id": "T-CORE-001", "spec": "CAP-05", "name": "empty folder, nothing stored", "names": [], "last": 0, "existing": [], "expect": 1 },
+    { "id": "T-CORE-002", "spec": "CAP-05", "name": "folder higher than stored", "names": ["slyy-00007.png", "slyy-00003.png"], "last": 4, "existing": [], "expect": 8 },
+    { "id": "T-CORE-003", "spec": "CAP-05", "name": "stored higher than folder (deleted shots never reused)", "names": ["slyy-00002.png"], "last": 40, "existing": [], "expect": 41 },
+    { "id": "T-CORE-004", "spec": "CAP-05", "name": "foreign and malformed names ignored", "names": ["slyy-12a.png", "slyy-.png", "shot-00099.png", "slyy-00005.jpg", "slyy-00009.PNG"], "last": 0, "existing": [], "expect": 10 },
+    { "id": "T-CORE-005", "spec": "CAP-05", "name": "next name taken: skipped", "names": ["slyy-00001.png"], "last": 1, "existing": ["slyy-00002.png", "slyy-00003.png"], "expect": 4 },
+    { "id": "T-CORE-006", "spec": "CAP-05", "name": "six digits", "names": ["slyy-123456.png"], "last": 0, "existing": [], "expect": 123457 }
+  ],
+  "file_name": [
+    { "id": "T-CORE-010", "spec": "CAP-05", "n": 1, "expect": "slyy-00001.png" },
+    { "id": "T-CORE-011", "spec": "CAP-05", "n": 123456, "expect": "slyy-123456.png" }
+  ],
+  "versions": [
+    { "id": "T-CORE-020", "spec": "UPD-01", "a": "1.2.3", "b": "1.2.4", "expect": -1 },
+    { "id": "T-CORE-021", "spec": "UPD-01", "a": "1.10.0", "b": "1.9.9", "expect": 1 },
+    { "id": "T-CORE-022", "spec": "UPD-01", "a": "2.0.0", "b": "2.0.0", "expect": 0 }
+  ],
+  "invalid_versions": [
+    { "id": "T-CORE-025", "spec": "UPD-01", "values": ["1.2", "1.2.3.4", "1.2.x", "", "v1.2.3", "1..2", "1.2.-3", "1.2.3 "] }
+  ],
+  "feed": [
+    {
+      "id": "T-CORE-030", "spec": "UPD-01", "name": "newest Windows release; Mac, draft, prerelease and malformed tags skipped",
+      "releases": [
+        { "tag_name": "slyy-shot-v9.9.9", "draft": false, "prerelease": false },
+        { "tag_name": "slyy-shot-win-v0.2.0", "draft": false, "prerelease": false },
+        { "tag_name": "slyy-shot-win-v0.10.0", "draft": false, "prerelease": false },
+        { "tag_name": "slyy-shot-win-v1.0.0", "draft": true, "prerelease": false },
+        { "tag_name": "slyy-shot-win-v0.11.0", "draft": false, "prerelease": true },
+        { "tag_name": "slyy-shot-win-latest", "draft": false, "prerelease": false },
+        { "tag_name": "slyy-shot-win-v0.12", "draft": false, "prerelease": false }
+      ],
+      "expect": "0.10.0"
+    },
+    { "id": "T-CORE-031", "spec": "UPD-01", "name": "no Windows release", "releases": [{ "tag_name": "slyy-shot-v2.6.4", "draft": false, "prerelease": false }], "expect": null }
+  ],
+  "sha256sums": [
+    { "id": "T-CORE-040", "spec": "UPD-05", "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  other.exe\nBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB  SlyyShot-Setup-0.1.0-x64.exe\n", "file": "SlyyShot-Setup-0.1.0-x64.exe", "expect": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
+    { "id": "T-CORE-041", "spec": "UPD-05", "sums": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc *a.exe\r\n", "file": "a.exe", "expect": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" },
+    { "id": "T-CORE-042", "spec": "UPD-05", "sums": "zzzz  a.exe\n", "file": "a.exe", "expect": null },
+    { "id": "T-CORE-043", "spec": "UPD-05", "sums": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  a.exe.bak\n", "file": "a.exe", "expect": null }
+  ],
+  "contrast": [
+    { "id": "T-CORE-050", "spec": "ED-24", "hex": "FF3B30", "white": true },
+    { "id": "T-CORE-051", "spec": "ED-24", "hex": "007AFF", "white": true },
+    { "id": "T-CORE-052", "spec": "ED-24", "hex": "FFCC00", "white": false },
+    { "id": "T-CORE-053", "spec": "ED-24", "hex": "34C759", "white": false },
+    { "id": "T-CORE-054", "spec": "ED-24", "hex": "FF9500", "white": false },
+    { "id": "T-CORE-055", "spec": "ED-24", "hex": "219640", "white": true },
+    { "id": "T-CORE-056", "spec": "ED-24", "hex": "E5372C", "white": true },
+    { "id": "T-CORE-057", "spec": "ED-24", "hex": "FFFFFF", "white": false },
+    { "id": "T-CORE-058", "spec": "ED-24", "hex": "000000", "white": true }
+  ],
+  "shortcut_display": [
+    { "id": "T-CORE-060", "spec": "SC-15", "vk": 53, "mods": 6, "expect": "Ctrl+Shift+5" },
+    { "id": "T-CORE-061", "spec": "SC-15", "vk": 79, "mods": 7, "expect": "Ctrl+Alt+Shift+O" },
+    { "id": "T-CORE-062", "spec": "SC-15", "vk": 117, "mods": 0, "expect": "F6" },
+    { "id": "T-CORE-063", "spec": "SC-15", "vk": 32, "mods": 1, "expect": "Alt+Space" }
+  ],
+  "shortcut_valid": [
+    { "id": "T-CORE-070", "spec": "SC-10", "vk": 53, "mods": 4, "expect": false },
+    { "id": "T-CORE-071", "spec": "SC-10", "vk": 53, "mods": 0, "expect": false },
+    { "id": "T-CORE-072", "spec": "SC-10", "vk": 117, "mods": 0, "expect": true },
+    { "id": "T-CORE-073", "spec": "SC-10", "vk": 53, "mods": 1, "expect": true },
+    { "id": "T-CORE-074", "spec": "SC-10", "vk": 53, "mods": 8, "expect": false }
+  ],
+  "rename": [
+    { "id": "T-CORE-080", "spec": "ED-31", "current": "slyy-00001.png", "input": "  login bug  ", "expect": "login bug.png" },
+    { "id": "T-CORE-081", "spec": "ED-31", "current": "slyy-00001.png", "input": "a/b:c*d?e", "expect": "a-b-c-d-e.png" },
+    { "id": "T-CORE-082", "spec": "ED-31", "current": "slyy-00001.png", "input": "report.PNG", "expect": "report.png" },
+    { "id": "T-CORE-083", "spec": "ED-31", "current": "slyy-00001.png", "input": ".hidden", "expect": null },
+    { "id": "T-CORE-084", "spec": "ED-31", "current": "slyy-00001.png", "input": "   ", "expect": null },
+    { "id": "T-CORE-085", "spec": "ED-31", "current": "slyy-00001.png", "input": "slyy-00001", "expect": null },
+    { "id": "T-CORE-086", "spec": "ED-31", "current": "slyy-00001.png", "input": "con", "expect": null },
+    { "id": "T-CORE-087", "spec": "ED-31", "current": "slyy-00001.png", "input": "Slyy-00001", "expect": "Slyy-00001.png" }
+  ]
+}

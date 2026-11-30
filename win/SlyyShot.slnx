@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SlyyShot.Core/SlyyShot.Core.csproj" />
+    <Project Path="src/SlyyShot/SlyyShot.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SlyyShot.Tests/SlyyShot.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -7,13 +7,13 @@ vectors (movable, recolourable, undoable) until flattened into the PNG on Save /
 
 | Id | Requirement | Mac | Win |
 |---|---|---|---|
-| ED-01 | Opening a file that is already open brings its window to front. Unreadable file: "Cannot open image" + path. | yes | - |
-| ED-02 | Size: shot fitted into 85% of the screen work area (zoom ≤ 100%), min 640 × 360. Zoom 10–400% (pinch / Ctrl+wheel). Shot centred when smaller than the window. | yes | - |
-| ED-03 | Placement: cascade 24 px down-right from the newest open editor, else centred. | yes | - |
-| ED-04 | Background around the shot 70% grey (desktop shows through 30%), soft shadow around the shot, never under it. | yes | - |
-| ED-05 | Title = file name; unsaved changes marked (Mac: dot in close button; Win: "*" suffix). | yes | - |
-| ED-06 | Bring Shots to Front (SC-04): all editors in front, minimized ones restored, newest focused. No editor: beep. | yes | - |
-| ED-07 | Open All (SC-05): every image in the shots folder (types APP-03, no hidden files), oldest first so the newest ends on top. > 20: ask "Open Newest 20" / "Open All N" / "Cancel". None: "No shots to open". | yes | - |
+| ED-01 | Opening a file that is already open brings its window to front. Unreadable file: "Cannot open image" + path. | yes | impl |
+| ED-02 | Size: shot fitted into 85% of the screen work area (zoom ≤ 100%), min 640 × 360. Zoom 10–400% (pinch / Ctrl+wheel). Shot centred when smaller than the window. | yes | impl |
+| ED-03 | Placement: cascade 24 px down-right from the newest open editor, else centred. | yes | impl |
+| ED-04 | Background around the shot 70% grey (desktop shows through 30%), soft shadow around the shot, never under it. | yes | impl |
+| ED-05 | Title = file name; unsaved changes marked (Mac: dot in close button; Win: "*" suffix). | yes | impl |
+| ED-06 | Bring Shots to Front (SC-04): all editors in front, minimized ones restored, newest focused. No editor: beep. | yes | impl |
+| ED-07 | Open All (SC-05): every image in the shots folder (types APP-03, no hidden files), oldest first so the newest ends on top. > 20: ask "Open Newest 20" / "Open All N" / "Cancel". None: "No shots to open". | yes | impl |
 
 ## Toolbar (left to right)
 
@@ -46,9 +46,9 @@ click without moving on a text edits it.
 
 | Id | Requirement | Mac | Win |
 |---|---|---|---|
-| ED-22 | Colour menu: Apple's 12 system colours, fixed light-mode sRGB, as swatches with names; the button shows the current colour, the matching item is checked. Default Red. Changing the colour recolours the selected mark. | yes | - |
-| ED-23 | Width menu Thin / Medium / Thick = 2 / 4 / 8 (default Medium): stroke width, and text / number size. Changing it restyles the selected mark; selecting a mark shows its width. | yes | - |
-| ED-24 | Badge text colour: white if its contrast to the badge is ≥ 3:1 (WCAG AA large), else whichever of black / white contrasts more. Relative luminance per WCAG 2 in sRGB. | yes | - |
+| ED-22 | Colour menu: Apple's 12 system colours, fixed light-mode sRGB, as swatches with names; the button shows the current colour, the matching item is checked. Default Red. Changing the colour recolours the selected mark. | yes | impl |
+| ED-23 | Width menu Thin / Medium / Thick = 2 / 4 / 8 (default Medium): stroke width, and text / number size. Changing it restyles the selected mark; selecting a mark shows its width. | yes | impl |
+| ED-24 | Badge text colour: white if its contrast to the badge is ≥ 3:1 (WCAG AA large), else whichever of black / white contrasts more. Relative luminance per WCAG 2 in sRGB. | yes | impl |
 
 Palette (name, sRGB hex):
 
@@ -75,4 +75,4 @@ Every command first places a text being typed.
 
 | Id | Requirement | Mac | Win |
 |---|---|---|---|
-| ED-33 | PNG at the original pixel size (after resize: the new size), the shot's colour profile kept, marks on top, cut to the applied crop. The shot is always fully opaque in the export. | yes | - |
+| ED-33 | PNG at the original pixel size (after resize: the new size), the shot's colour profile kept, marks on top, cut to the applied crop. The shot is always fully opaque in the export. | yes | impl |

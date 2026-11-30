@@ -1,0 +1,185 @@
+name: Slyy Shot for Windows
+
+# Builds win/ on Windows: tests, self-contained single-file SlyyShot.exe for x64 and arm64, Inno Setup
+# installers SlyyShot-Setup-<version>-<arch>.exe + SHA256SUMS.
+# - Pull requests touching win/: build + test, installers kept as run artifacts.
+# - Tag slyy-shot-win-v<version> (or manual run with a version): publishes release slyy-shot-win-v<version>
+#   (never "Latest") and refreshes the rolling release slyy-shot-win-latest (stable download links).
+#   Release notes: the version's section of win/CHANGELOG.md.
+# Signing (Azure Trusted Signing, spec UPD-07): repo secrets AZURE_TENANT_ID, AZURE_CLIENT_ID,
+#   AZURE_CLIENT_SECRET, TS_ENDPOINT, TS_ACCOUNT, TS_PROFILE. Without them the release is published as an
+#   UNSIGNED PRERELEASE: the in-app updater ignores prereleases and refuses unsigned installers, so an
+#   unsigned build is never installed automatically. The certificate subject must match
+#   SignerPin.Pinned (Core) (CN/O=Wapsol GmbH, C=DE, issuer O=Microsoft Corporation, CN Microsoft ID Verified CS *); checked below.
+
+on:
+  pull_request:
+    paths: ['win/**', '.github/workflows/slyy-shot-win.yml']
+  push:
+    tags: ['slyy-shot-win-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 0.1.0'
+        required: true
+      dry_run:
+        description: 'Build only, do not publish (artifacts kept on the run)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: slyy-shot-win-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      SIGNING: ${{ secrets.TS_ACCOUNT != '' && secrets.AZURE_CLIENT_SECRET != '' && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version
+        id: v
+        shell: pwsh
+        env: # inputs via env, never interpolated into the script
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          IN_VERSION: ${{ inputs.version }}
+          IN_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          $v = '0.0.0'; $publish = 'false'
+          if ($env:EVENT -eq 'push') { $v = $env:REF_NAME.Substring('slyy-shot-win-v'.Length); $publish = 'true' }
+          elseif ($env:EVENT -eq 'workflow_dispatch') { $v = $env:IN_VERSION; if ($env:IN_DRY_RUN -ne 'true') { $publish = 'true' } }
+          # Validated here, so later steps may use steps.v.outputs.version directly.
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "invalid version" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "publish=$publish" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: dotnet test win/tests/SlyyShot.Tests -c Release
+
+      - name: Publish SlyyShot.exe (x64, arm64)
+        shell: pwsh
+        run: |
+          foreach ($arch in 'x64', 'arm64') {
+            dotnet publish win/src/SlyyShot -c Release -r "win-$arch" --self-contained `
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+              -p:DebugType=none -p:Version=${{ steps.v.outputs.version }} -o "win/publish/$arch"
+            if ($LASTEXITCODE -ne 0) { throw "publish $arch failed" }
+          }
+
+      - name: Sign SlyyShot.exe
+        if: env.SIGNING == 'true'
+        uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.TS_ENDPOINT }}
+          signing-account-name: ${{ secrets.TS_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.TS_PROFILE }}
+          files-folder: ${{ github.workspace }}\win\publish
+          files-folder-filter: exe
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Installers
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' } }
+          foreach ($arch in 'x64', 'arm64') {
+            & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" "/DArch=$arch" "/DSourceDir=$pwd\win\publish\$arch" "/DOutputDir=$pwd\win\dist" win\installer\slyyshot.iss
+            if ($LASTEXITCODE -ne 0) { throw "installer $arch failed" }
+          }
+
+      - name: Sign installers
+        if: env.SIGNING == 'true'
+        uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.TS_ENDPOINT }}
+          signing-account-name: ${{ secrets.TS_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.TS_PROFILE }}
+          files-folder: ${{ github.workspace }}\win\dist
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Check signatures against the updater pin
+        if: env.SIGNING == 'true'
+        shell: pwsh
+        run: |
+          foreach ($f in (Get-ChildItem win\dist\*.exe) + (Get-ChildItem win\publish\*\SlyyShot.exe)) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            if ($s.Status -ne 'Valid') { throw "$($f.Name): signature $($s.Status)" }
+            # Same rule as SignerPin.Pinned / SignerPin.Matches (Core): subject CN, O, C exact; issuer O exact, issuer CN prefix.
+            $c = $s.SignerCertificate
+            $sub = $c.SubjectName.Decode('UseNewLines') -split "`n" | ForEach-Object { $_.Trim() }
+            $iss = $c.IssuerName.Decode('UseNewLines') -split "`n" | ForEach-Object { $_.Trim() }
+            $ok = ($sub -contains 'CN=Wapsol GmbH') -and ($sub -contains 'O=Wapsol GmbH') -and ($sub -contains 'C=DE') `
+              -and ($iss -contains 'O=Microsoft Corporation') -and (@($iss | Where-Object { $_ -like 'CN=Microsoft ID Verified CS *' }).Count -gt 0)
+            if (-not $ok) { throw "$($f.Name): '$($c.Subject)' / '$($c.Issuer)' does not match SignerPin.Pinned (Core)" }
+          }
+
+      - name: SHA256SUMS
+        shell: pwsh
+        run: |
+          $lines = Get-ChildItem win\dist\*.exe | Sort-Object Name | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+          [IO.File]::WriteAllText("$pwd\win\dist\SHA256SUMS", ($lines -join "`n") + "`n")
+          Get-Content win\dist\SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slyy-shot-win-${{ steps.v.outputs.version }}
+          path: win/dist/
+
+      - name: Publish release
+        if: steps.v.outputs.publish == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $v = '${{ steps.v.outputs.version }}'
+          $tag = "slyy-shot-win-v$v"
+          $notes = ''
+          $on = $false
+          foreach ($line in Get-Content win\CHANGELOG.md) {
+            if ($line -eq "## $v") { $on = $true; continue }
+            if ($line -like '## *') { $on = $false }
+            if ($on) { $notes += "$line`n" }
+          }
+          if ($env:SIGNING -ne 'true') { $notes = "**Unsigned beta**: Windows SmartScreen will warn (More info > Run anyway). No automatic updates.`n`n" + $notes }
+          Set-Content -Path "$env:RUNNER_TEMP\notes.md" -Value $notes
+          $extra = @('--latest=false')
+          if ($env:SIGNING -ne 'true') { $extra += '--prerelease' }
+          gh release create $tag (Get-ChildItem win\dist\*).FullName --target $env:GITHUB_SHA --title "Slyy Shot for Windows $v" --notes-file "$env:RUNNER_TEMP\notes.md" @extra
+          if ($LASTEXITCODE -ne 0) { throw 'release failed' }
+
+      - name: Latest link
+        if: steps.v.outputs.publish == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $v = '${{ steps.v.outputs.version }}'
+          Copy-Item "win\dist\SlyyShot-Setup-$v-x64.exe" "$env:RUNNER_TEMP\SlyyShot-Setup.exe"
+          Copy-Item "win\dist\SlyyShot-Setup-$v-arm64.exe" "$env:RUNNER_TEMP\SlyyShot-Setup-arm64.exe"
+          gh release view slyy-shot-win-latest *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create slyy-shot-win-latest --latest=false --title "Slyy Shot for Windows – latest" --notes "-" }
+          gh release upload slyy-shot-win-latest "$env:RUNNER_TEMP\SlyyShot-Setup.exe" "$env:RUNNER_TEMP\SlyyShot-Setup-arm64.exe" --clobber
+          $state = if ($env:SIGNING -eq 'true') { 'signed' } else { 'unsigned beta, SmartScreen will warn' }
+          gh release edit slyy-shot-win-latest --latest=false --notes "Always the newest Slyy Shot for Windows (now $v, $state): **SlyyShot-Setup.exe** (Intel/AMD) or **SlyyShot-Setup-arm64.exe** (ARM). Release notes: https://github.com/$env:GH_REPO/releases/tag/slyy-shot-win-v$v"

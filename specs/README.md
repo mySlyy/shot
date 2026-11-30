@@ -1,10 +1,11 @@
 # Slyy Shot specs
 
 Behaviour of Slyy Shot, one source of truth for both apps: `mac/` (Swift/AppKit, reference
-implementation) and `win/` (C#/.NET WPF, planned). Written from the Mac app 2.6.3.
+implementation) and `win/` (C#/.NET 10 WPF, MVP 0.1.0). Written from the Mac app 2.6.3.
 
 Each requirement has an id (e.g. `CAP-03`). Code and tests reference it; a change of behaviour
-changes the spec first. Platform columns: `yes` done, `-` open, `n/a` not applicable.
+changes the spec first. Platform columns: `yes` done and verified, `impl` implemented but not yet
+verified on that platform, `-` open, `n/a` not applicable.
 
 | Spec | Area |
 |---|---|
@@ -38,3 +39,11 @@ changes the spec first. Platform columns: `yes` done, `-` open, `n/a` not applic
 - Exported images are PNG, colours fixed sRGB (no dark-mode variants).
 - Sounds: capture "Tink", copy "Pop", trash "Funk" (Mac system sounds). Windows: ship own WAVs
   of similar character in `shared/` (to be added), all muted by Options > Play Sound except trash.
+
+## Windows deviations (0.1.0)
+
+- CAP-03 Capture Screen: the monitor with the mouse cursor.
+- ED-04 editor background: solid grey (no see-through window).
+- ED-31 rename: F2 (no click on the title bar yet).
+- REL-03: without signing secrets CI publishes an unsigned prerelease (updater ignores prereleases).
+- APP-04: n/a; the editor window has its own key bindings.
