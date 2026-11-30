@@ -4,6 +4,7 @@ import AppKit
 let appBundleID = "ai.slyy.shot"
 
 // Menu bar only (LSUIElement + accessory policy): no Dock icon, no main window.
+// While an editor or Keyboard Shortcuts is open it is a regular app (⌘-Tab, Dock): DockPresence, APP-01.
 @main
 enum SlyyShotApp {
     @MainActor

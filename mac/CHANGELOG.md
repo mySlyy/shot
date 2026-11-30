@@ -1,5 +1,12 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.7.1
+
+- ⌘-Tab switches back to Slyy Shot: while an editor or Keyboard Shortcuts is open the app shows in
+  the ⌘-Tab switcher and the Dock (click the Dock icon to bring all shots to the front). With the
+  last window closed it is menu bar only again.
+- Fixed: opening an editor could crash Slyy Shot 2.7.0 now and then (drawing the tool key letters).
+
 ## 2.7.0
 
 - New look in Slyy colours, same functions. Thumbnail: dark panel with the file name and pixel
