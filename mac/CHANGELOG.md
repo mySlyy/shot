@@ -1,5 +1,10 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.6.4
+
+- Launch at Login is on by default for new installs (Options > Launch at Login turns it
+  off). Existing installs keep their setting.
+
 ## 2.6.3
 
 - Copy plays a softer "Pop" instead of "Tink" (off with Options > Play Sound).

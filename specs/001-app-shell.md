@@ -44,7 +44,7 @@ Shown shortcut texts follow the current mapping (003).
 | OPT-02 | Open Editor After Capture | openEditor | off (thumbnail instead, 004) |
 | OPT-03 | Copy to Clipboard | copyToClipboard | on |
 | OPT-04 | Play Sound | playSound | on |
-| OPT-05 | Launch at Login | OS login item | off; error shown in an alert |
+| OPT-05 | Launch at Login | OS login item | on for new installs (registered once, on the first launch from the final install location); updates keep their state; errors shown in an alert |
 | OPT-06 | Check for Updates Automatically | autoUpdate | on |
 
 ## Settings (all apps)

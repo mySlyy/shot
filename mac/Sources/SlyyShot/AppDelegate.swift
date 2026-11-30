@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         migrateSettingsFromLegacyBundleID() // first: everything below reads Settings
         updater.cleanUp()
+        applyLaunchAtLoginDefault() // before offerToFreeSystemShortcuts: tells new installs from updates
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { offerInstallerCleanup() }
         if CGPreflightScreenCaptureAccess() { Settings.hadScreenAccess = true }
         NSApp.mainMenu = Self.mainMenu()

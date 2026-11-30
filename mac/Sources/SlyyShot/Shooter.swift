@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 enum CaptureMode {
     case area, window, screen
@@ -222,6 +223,21 @@ private let legacySkip: Set<String> = ["hadScreenAccess", "skippedVersion", "cle
                          + list.joined(separator: "\n"), "Clean Up", cancel: "Keep") else { return }
     for v in volumes { try? Updater.run("/usr/bin/hdiutil", ["detach", "/Volumes/" + v]) }
     for f in files { try? fm.trashItem(at: f, resultingItemURL: nil) }
+}
+
+/// Launch at Login defaults to on (spec OPT-05): registered once, on the first launch of a new install from
+/// its final place (not from the DMG or a translocated copy, else the login item would point there).
+/// Updates from before 2.6.4 keep their current choice; afterwards only the menu item changes it.
+@MainActor func applyLaunchAtLoginDefault() {
+    let d = UserDefaults.standard
+    if d.object(forKey: "launchAtLoginDefaultApplied") == nil {
+        // First launch of 2.6.4+: an older install has already shown the one-time shortcuts hint.
+        Settings.launchAtLoginDefaultApplied = d.object(forKey: "shortcutsHintShown") != nil
+    }
+    let path = Bundle.main.bundlePath
+    guard !Settings.launchAtLoginDefaultApplied, !path.hasPrefix("/Volumes/"), !path.contains("/AppTranslocation/") else { return }
+    Settings.launchAtLoginDefaultApplied = true
+    if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
 }
 
 /// Once: macOS keeps ⌘⇧3/4/5 for its own screenshot tool unless switched off; show where.
