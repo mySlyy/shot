@@ -195,7 +195,7 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         }
     }
     private var moving: (index: Int, original: [Mark])?
-    var color: NSColor = .systemRed { didSet { styleTextField() } }
+    var color: NSColor = Editor.palette[0].color { didSet { styleTextField() } }
     var lineWidth: CGFloat = 4 { didSet { styleTextField() } }
     var onChange: (() -> Void)?
     var onToolChange: ((Tool) -> Void)?
@@ -878,9 +878,37 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
     private let stage: FloatingStage
     private let scroll = NSScrollView()
     private let tools = NSSegmentedControl()
-    private let colorWell = NSColorWell(frame: NSRect(x: 0, y: 0, width: 44, height: 24))
+    private let colors = NSPopUpButton(frame: .zero, pullsDown: true)
     private let widths = NSPopUpButton(frame: .zero, pullsDown: false)
     private static let widthSteps: [CGFloat] = [2, 4, 8]
+    /// Apple's 12 system colors, fixed light-mode sRGB values: an exported shot looks the same in dark mode.
+    static let palette: [(name: String, color: NSColor)] = [
+        ("Red", hex(0xFF3B30)), ("Orange", hex(0xFF9500)), ("Yellow", hex(0xFFCC00)), ("Green", hex(0x34C759)),
+        ("Mint", hex(0x00C7BE)), ("Teal", hex(0x30B0C7)), ("Cyan", hex(0x32ADE6)), ("Blue", hex(0x007AFF)),
+        ("Indigo", hex(0x5856D6)), ("Purple", hex(0xAF52DE)), ("Pink", hex(0xFF2D55)), ("Brown", hex(0xA2845E)),
+    ]
+    private static func hex(_ v: Int) -> NSColor {
+        NSColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+    }
+
+    /// Rounded color square for the color menu.
+    private static func swatch(_ c: NSColor) -> NSImage {
+        NSImage(size: NSSize(width: 16, height: 16), flipped: false) { r in
+            c.setFill()
+            NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: 4, yRadius: 4).fill()
+            return true
+        }
+    }
+
+    /// Button face shows `c`; the matching palette entry gets the check mark (none for e.g. the ✓/✗ greens and reds).
+    private func showColor(_ c: NSColor) {
+        colors.item(at: 0)?.image = Self.swatch(c)
+        let rgb = c.usingColorSpace(.sRGB)
+        for (i, p) in Self.palette.enumerated() {
+            colors.item(at: i + 1)?.state = rgb.map { $0 == p.color.usingColorSpace(.sRGB) } == true ? .on : .off
+        }
+    }
+
     /// Editor background around the shot: the former solid grey at 70% opacity (30% transparent).
     static let canvasBackground = NSColor(white: 0.18, alpha: 0.7)
 
@@ -917,7 +945,7 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         canvas.onToolChange = { [weak self] t in self?.tools.selectedSegment = t.rawValue }
         canvas.onSelectionChange = { [weak self] mark in
             guard let self, let mark else { return }
-            self.colorWell.color = mark.color
+            self.showColor(mark.color)
             let steps = Editor.widthSteps
             self.widths.selectItem(at: steps.indices.min { abs(steps[$0] - mark.width) < abs(steps[$1] - mark.width) } ?? 1)
         }
@@ -940,11 +968,16 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         tools.target = self
         tools.action = #selector(toolChanged(_:))
 
-        colorWell.color = canvas.color
-        colorWell.target = self
-        colorWell.action = #selector(colorChanged(_:))
-        colorWell.toolTip = "Color"
-        colorWell.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        // Color: pull-down of the 12 palette swatches (item 0 is the button face), no color panel.
+        colors.addItem(withTitle: "")
+        for p in Self.palette {
+            colors.addItem(withTitle: p.name)
+            colors.lastItem?.image = Self.swatch(p.color)
+        }
+        colors.target = self
+        colors.action = #selector(colorChanged(_:))
+        colors.toolTip = "Color"
+        showColor(canvas.color)
 
         widths.addItems(withTitles: ["Thin", "Medium", "Thick"])
         widths.selectItem(at: 1)
@@ -964,7 +997,7 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let bar = NSStackView(views: [tools, colorWell, widths, spacer, undo, delete, copy, save])
+        let bar = NSStackView(views: [tools, colors, widths, spacer, undo, delete, copy, save])
         bar.orientation = .horizontal
         bar.spacing = 8
         bar.edgeInsets = NSEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
@@ -1042,8 +1075,11 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         window.makeFirstResponder(canvas)
     }
 
-    @objc private func colorChanged(_ sender: NSColorWell) {
-        let c = sender.color
+    @objc private func colorChanged(_ sender: NSPopUpButton) {
+        let i = sender.indexOfSelectedItem - 1
+        guard Self.palette.indices.contains(i) else { return }
+        let c = Self.palette[i].color
+        showColor(c)
         canvas.color = c
         canvas.updateSelection { $0.color = c }
     }
