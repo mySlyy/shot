@@ -1,9 +1,14 @@
 # Slyy Shot for Windows changelog
 
-## 0.1.1
+## 0.1.3
 
 - Editor: Pixelate is hardened against "depixelation" tools (blurred first, random brightness
   per block), same as Slyy Shot 2.6.5 for the Mac.
+
+## 0.1.2
+
+- Installer about 2 MB instead of 65-70 MB: Slyy Shot no longer bundles .NET. Setup installs the
+  Microsoft .NET 10 Desktop Runtime once when it is missing (one administrator prompt).
 
 ## 0.1.0
 

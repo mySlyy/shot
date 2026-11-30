@@ -1,7 +1,11 @@
-; Slyy Shot for Windows: per-user installer (spec REL-04), no admin rights.
+; Slyy Shot for Windows: per-user installer (spec REL-04), no admin rights for the app itself; only a missing
+; .NET 10 Desktop Runtime (machine-wide, Microsoft installer) asks once for elevation.
 ; Built by .github/workflows/slyy-shot-win.yml:
-;   ISCC /DAppVersion=0.1.0 /DArch=x64 /DSourceDir=<publish dir> /DOutputDir=<dist dir> slyyshot.iss
+;   ISCC /DAppVersion=0.1.0 /DArch=x64 /DSourceDir=<publish dir> /DOutputDir=<dist dir>
+;        /DDotnetVersion=10.0.n /DDotnetUrl=<runtime installer url> /DDotnetSha256=<sha256> slyyshot.iss
 ; Output: SlyyShot-Setup-<version>-<arch>.exe (names read by the updater, Core/Releases.cs InstallerName).
+; SlyyShot.exe is framework-dependent: when the .NET 10 Desktop Runtime (matching Arch) is missing, setup
+; downloads the runtime pinned by CI, checks its SHA-256 and installs it (one UAC prompt, machine-wide).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -14,6 +18,17 @@
 #endif
 #ifndef OutputDir
   #define OutputDir "..\dist"
+#endif
+; Runtime pin: required, set by CI (step "Pin .NET 10 Desktop Runtime"). No default: a build without a
+; verified pin must fail, never ship an installer that downloads an unchecked file.
+#ifndef DotnetUrl
+  #error DotnetUrl missing (pinned .NET 10 Desktop Runtime installer URL)
+#endif
+#ifndef DotnetSha256
+  #error DotnetSha256 missing (SHA-256 of the pinned runtime installer)
+#endif
+#ifndef DotnetVersion
+  #error DotnetVersion missing (version of the pinned runtime, e.g. 10.0.15)
 #endif
 
 [Setup]
@@ -74,6 +89,68 @@ Root: HKCU; Subkey: "Software\Classes\Applications\SlyyShot.exe\SupportedTypes";
 Filename: "{app}\SlyyShot.exe"; Description: "Start Slyy Shot"; Flags: nowait postinstall
 
 [Code]
+const
+  // Pinned and verified in CI, see header.
+  DotnetUrl = '{#DotnetUrl}';
+  DotnetSha256 = '{#DotnetSha256}';
+  DotnetVersion = '{#DotnetVersion}';
+  DotnetMajor = '10.';
+
+// Folder holding the installed Windows Desktop runtimes for this installer's architecture.
+// x64 .NET on an ARM64 machine lives in Program Files\dotnet\x64 (emulated), native in Program Files\dotnet.
+function DesktopRuntimeDir: String;
+begin
+  Result := ExpandConstant('{commonpf64}\dotnet');
+#if Arch == "x64"
+  if IsArm64 then
+    Result := Result + '\x64';
+#endif
+  Result := Result + '\shared\Microsoft.WindowsDesktop.App';
+end;
+
+// True when any Microsoft.WindowsDesktop.App 10.x is installed (the app rolls forward to the newest 10.x patch).
+function HasDesktopRuntime: Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := False;
+  if FindFirst(DesktopRuntimeDir + '\' + DotnetMajor + '*', FindRec) then
+  try
+    repeat
+      if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+        Result := True;
+    until Result or not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
+// Before files are copied (also in silent updates): install the runtime when missing.
+// Download is refused unless its SHA-256 equals the CI pin (DownloadTemporaryFile raises on mismatch).
+// The runtime installer elevates itself (UAC); if the user declines or it fails, setup stops with a message.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ErrorCode: Integer;
+begin
+  Result := '';
+  if HasDesktopRuntime then
+    Exit;
+  WizardForm.PreparingLabel.Caption := 'Downloading the Microsoft .NET ' + DotnetVersion + ' Desktop Runtime ...';
+  try
+    DownloadTemporaryFile(DotnetUrl, 'windowsdesktop-runtime.exe', DotnetSha256, nil);
+  except
+    Result := 'Slyy Shot needs the Microsoft .NET 10 Desktop Runtime. The download failed: ' + GetExceptionMessage;
+    Exit;
+  end;
+  // ShellExec (not Exec): lets Windows show the UAC prompt the runtime installer asks for.
+  ShellExec('', ExpandConstant('{tmp}\windowsdesktop-runtime.exe'), '/install /quiet /norestart', '',
+    SW_SHOW, ewWaitUntilTerminated, ErrorCode);
+  // Result checked on disk, not by exit code: covers declined UAC, reboot-pending (3010) and failures alike.
+  if not HasDesktopRuntime then
+    Result := 'Slyy Shot needs the Microsoft .NET 10 Desktop Runtime, which could not be installed. ' +
+      'Install it from https://dotnet.microsoft.com/download/dotnet/10.0 (".NET Desktop Runtime") and run setup again.';
+end;
+
 // Uninstall: also remove the Launch at Login entry the app wrote (OPT-05). Settings and shots stay.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
