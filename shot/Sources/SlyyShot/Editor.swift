@@ -1133,7 +1133,7 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         canvas.finishText()
         guard let png = canvas.renderedPNG(cropTo: canvas.copyArea) else { return }
         Clipboard.copy(png: png, file: nil)
-        NSSound(named: "Tink")?.play()
+        Clipboard.playCopySound()
     }
 
     /// ⌘D (File > Move to Trash) or the Delete button: moves the file to the Trash (recoverable there)

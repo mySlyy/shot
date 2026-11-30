@@ -1,5 +1,11 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.6.3
+
+- Copy plays a softer "Pop" instead of "Tink" (off with Options > Play Sound).
+- Update and info alerts stay in front of other apps' windows when opened from
+  the menu (Check for Updates…) instead of sinking behind them.
+
 ## 2.6.2
 
 - Editor: the color button is a menu of Apple's 12 system colors (red ... brown),
