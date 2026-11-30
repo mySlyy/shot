@@ -204,13 +204,19 @@ public class RedactionTests
         }
     }
 
-    [Fact] // T-CORE-111: blurred first: content leaks into neighbouring blocks (plain block averages would be 0 there)
+    /// <summary>Random whose Next(min, max) is always the midpoint: zero jitter, isolates the blur.</summary>
+    private sealed class ZeroJitter : Random
+    {
+        public override int Next(int minValue, int maxValue) => (minValue + maxValue - 1) / 2;
+    }
+
+    [Fact] // T-CORE-111: blurred first: content leaks into a neighbouring block whose plain average is black
     public void NeighbourBlocksMix()
     {
         var px = Sample();
-        Redaction.Pixelate(px, W, H, new Random(1));
-        // Block (32..39, 8..15) holds no white pixel; plain pixelation would leave it black (0 + jitter <= 12).
-        Assert.True(At(px, 32, 8) > Redaction.Jitter, $"got {At(px, 32, 8)}");
+        Redaction.Pixelate(px, W, H, new ZeroJitter());
+        // Block (32..39, 8..15) holds no white pixel: plain pixelation leaves it 0, the blurred one does not.
+        Assert.True(At(px, 32, 8) > 0, $"got {At(px, 32, 8)}");
     }
 
     [Fact] // T-CORE-112: jitter: the same input gives different blocks with different random streams
