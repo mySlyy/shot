@@ -1,7 +1,10 @@
 # Slyy Shot for Windows changelog
 
-## 0.2.1
+## 1.0.0
 
+- Editor: resize marks. Select a mark and drag its handles: arrow ends, the corners and edges of
+  boxes, ellipses, highlights, pixelate and blur areas; the corners of text, numbers and ✓ / ✗
+  scale them. One undo step per drag. Same as Slyy Shot 2.8.0 for the Mac.
 - Light app icon (white with the black viewfinder and the blue Slyy dot) and light installer
   images, same as Slyy Shot 2.7.2 for the Mac.
 
