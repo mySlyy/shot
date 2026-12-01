@@ -22,6 +22,26 @@ public class CoreCaseTests
     private static JsonObject Row(string json) => JsonNode.Parse(json)!.AsObject();
     private static string[] Strings(JsonNode? n) => n!.AsArray().Select(x => x!.GetValue<string>()).ToArray();
 
+    private static double[] Nums(JsonNode? n) => n!.AsArray().Select(x => x!.GetValue<double>()).ToArray();
+
+    [Theory, MemberData(nameof(Rows), "resize_box")]
+    public void ResizeBox(string id, string json)
+    {
+        var r = Row(json);
+        var b = Nums(r["box"]); var to = Nums(r["to"]); var e = Nums(r["expect"]);
+        var got = Handles.ResizeBox(b[0], b[1], b[2], b[3], r["handle"]!.GetValue<int>(), to[0], to[1]);
+        Assert.True(new[] { got.X, got.Y, got.W, got.H }.SequenceEqual(e), $"{id}: got {got}");
+    }
+
+    [Theory, MemberData(nameof(Rows), "scale_handle")]
+    public void ScaleHandle(string id, string json)
+    {
+        var r = Row(json);
+        var c = Nums(r["center"]); var f = Nums(r["from"]); var t = Nums(r["to"]);
+        var got = Handles.Scale(r["scale"]!.GetValue<double>(), c[0], c[1], f[0], f[1], t[0], t[1]);
+        Assert.True(Math.Abs(r["expect"]!.GetValue<double>() - got) < 1e-9, $"{id}: got {got}");
+    }
+
     [Theory, MemberData(nameof(Rows), "naming")]
     public void Naming(string id, string json)
     {

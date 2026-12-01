@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 
@@ -94,6 +95,59 @@ public sealed record Mark
         MarkKind.Stamp => MarkRenderer.StampRect(this),
         _ => R,
     };
+
+    private bool IsBox => Kind is MarkKind.Box or MarkKind.Ellipse or MarkKind.Highlight or MarkKind.Pixelate or MarkKind.Blur;
+    private bool IsBadgeOrText => Kind is MarkKind.Text or MarkKind.Number or MarkKind.Stamp;
+
+    /// <summary>Selection outline: the bounds; text, numbers and stamps with 4 px room around them.</summary>
+    public Rect Frame
+    {
+        get
+        {
+            var b = Bounds;
+            if (IsBadgeOrText) b.Inflate(4, 4);
+            return b;
+        }
+    }
+
+    /// <summary>
+    /// Resize handles (ED-36): arrow start and tip; corners and edge middles of boxes, ellipses, highlights,
+    /// pixelate and blur areas; the frame's corners of text, numbers and stamps (those scale as a whole).
+    /// </summary>
+    public Point[] Handles
+    {
+        get
+        {
+            if (Kind == MarkKind.Arrow) return new[] { A, B };
+            var f = Frame;
+            return (IsBox ? Core.Handles.Box : Core.Handles.Corners).Select(h => new Point(f.X + h.U * f.Width, f.Y + h.V * f.Height)).ToArray();
+        }
+    }
+
+    /// <summary>Handle `h` is a box corner / edge middle given as (u, v) fractions of the frame; arrow ends: null.</summary>
+    public (double U, double V)? HandleFraction(int h) =>
+        Kind == MarkKind.Arrow ? null : (IsBox ? Core.Handles.Box : Core.Handles.Corners)[h];
+
+    /// <summary>
+    /// This mark (as it was when the drag began) with handle `h` dragged to `p`: arrow end moves; box edges follow
+    /// (flip past the opposite edge); text, numbers and stamps scale around their centre (Core.Handles limits).
+    /// </summary>
+    public Mark Resized(int h, Point p)
+    {
+        if (Kind == MarkKind.Arrow) return h == 0 ? this with { A = p } : this with { B = p };
+        if (IsBox)
+        {
+            var (x, y, w, hh) = Core.Handles.ResizeBox(R.X, R.Y, R.Width, R.Height, h, p.X, p.Y);
+            return this with { R = new Rect(x, y, w, hh) };
+        }
+        var f = Frame;
+        var c = new Point(f.X + f.Width / 2, f.Y + f.Height / 2);
+        var from = Handles[h];
+        var s = Core.Handles.Scale(Scale, c.X, c.Y, from.X, from.Y, p.X, p.Y);
+        var k = s / Scale;
+        // Badges are centred on A; text keeps its centre, so its top-left A moves with the scale.
+        return this with { Scale = s, A = Kind == MarkKind.Text ? new Point(c.X + (A.X - c.X) * k, c.Y + (A.Y - c.Y) * k) : A };
+    }
 
     /// <summary>Whether a click at `p` grabs this mark (generous tolerance; boxes and ellipses by their outline).</summary>
     public bool Contains(Point p)

@@ -108,6 +108,84 @@ struct Mark {
         return m
     }
 
+    // MARK: Resize handles (ED-36; Win twin: Mark.Handles / Mark.Resized and SlyyShot.Core.Handles, same rules)
+
+    private var isBox: Bool {
+        switch kind {
+        case .rect, .ellipse, .highlight, .pixelate, .blur: return true
+        case .arrow, .text, .number, .stamp: return false
+        }
+    }
+
+    /// Selection outline: the bounds; text, numbers and stamps with 5 pt room around them.
+    var frame: CGRect {
+        switch kind {
+        case .text, .number, .stamp: return bounds.insetBy(dx: -5, dy: -5)
+        default: return bounds
+        }
+    }
+
+    /// Box handles as fractions (u, v) of the frame from its min corner: corners and edge middles.
+    nonisolated static let boxHandles: [(u: CGFloat, v: CGFloat)] = [(0, 0), (0.5, 0), (1, 0), (1, 0.5), (1, 1), (0.5, 1), (0, 1), (0, 0.5)]
+    /// Corner handles of text, numbers and stamps (they scale as a whole).
+    nonisolated static let cornerHandles: [(u: CGFloat, v: CGFloat)] = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    /// Scale limits of a text / number / stamp mark.
+    nonisolated static let scaleRange: ClosedRange<CGFloat> = 0.25...8
+
+    /// Handle `h` as (u, v) fractions of the frame; nil for the arrow's ends.
+    func handleFraction(_ h: Int) -> (u: CGFloat, v: CGFloat)? {
+        if case .arrow = kind { return nil }
+        return (isBox ? Self.boxHandles : Self.cornerHandles)[h]
+    }
+
+    /// Arrow start and tip; corners and edge middles of boxes, ellipses, highlights, pixelate and blur areas;
+    /// the frame's corners of text, numbers and stamps.
+    var handles: [CGPoint] {
+        if case .arrow(let a, let b) = kind { return [a, b] }
+        let f = frame
+        return (isBox ? Self.boxHandles : Self.cornerHandles).map { CGPoint(x: f.minX + $0.u * f.width, y: f.minY + $0.v * f.height) }
+    }
+
+    /// This mark (as it was when the drag began) with handle `h` dragged to `p`: an arrow end moves; box edges
+    /// follow (flip past the opposite edge); text, numbers and stamps scale around their centre (scaleRange).
+    func resized(handle h: Int, to p: CGPoint) -> Mark {
+        var m = self
+        switch kind {
+        case .arrow(let a, let b):
+            m.kind = h == 0 ? .arrow(p, b) : .arrow(a, p)
+        case .rect(let r), .ellipse(let r), .highlight(let r), .pixelate(let r), .blur(let r):
+            let f = Self.boxHandles[h]
+            var x0 = r.minX, x1 = r.maxX, y0 = r.minY, y1 = r.maxY
+            if f.u == 0 { x0 = p.x } else if f.u == 1 { x1 = p.x } // middle handles leave that axis alone
+            if f.v == 0 { y0 = p.y } else if f.v == 1 { y1 = p.y }
+            let n = CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0))
+            switch kind {
+            case .rect: m.kind = .rect(n)
+            case .ellipse: m.kind = .ellipse(n)
+            case .highlight: m.kind = .highlight(n)
+            case .pixelate: m.kind = .pixelate(n)
+            default: m.kind = .blur(n)
+            }
+        case .text(let at, let s):
+            let k = scaleFactor(handle: h, to: p)
+            let c = CGPoint(x: frame.midX, y: frame.midY)
+            m.scale = scale * k
+            m.kind = .text(CGPoint(x: c.x + (at.x - c.x) * k, y: c.y + (at.y - c.y) * k), s) // keeps its centre
+        case .number, .stamp: // centred on their point already
+            m.scale = scale * scaleFactor(handle: h, to: p)
+        }
+        return m
+    }
+
+    /// Factor for the new scale: the handle's distance from the frame centre now / when the drag began, clamped.
+    private func scaleFactor(handle h: Int, to p: CGPoint) -> CGFloat {
+        let c = CGPoint(x: frame.midX, y: frame.midY), from = handles[h]
+        let d0 = hypot(from.x - c.x, from.y - c.y)
+        guard d0 > 1e-9 else { return 1 }
+        let s = min(max(scale * hypot(p.x - c.x, p.y - c.y) / d0, Self.scaleRange.lowerBound), Self.scaleRange.upperBound)
+        return s / scale
+    }
+
     /// Whether a click at `p` grabs this mark (generous tolerance).
     func contains(_ p: CGPoint) -> Bool {
         let tol = max(6, lineWidth * 1.5)
@@ -233,10 +311,21 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         if let i = editingIndex, visible.indices.contains(i) { visible.remove(at: i) }
         render(draft.map { visible + [$0] } ?? visible)
         if let i = selected, i != editingIndex, marks.indices.contains(i) {
-            let outline = NSBezierPath(rect: marks[i].bounds.insetBy(dx: -5, dy: -5))
+            let outline = NSBezierPath(rect: marks[i].frame)
             outline.setLineDash([4, 3], count: 2, phase: 0)
             Brand.accent.setStroke()
             outline.stroke()
+            if tool != .crop { // ED-36: square white handles with a blue edge, same size at any zoom
+                let zoom = max(enclosingScrollView?.magnification ?? 1, 0.05)
+                let half = Self.handleSize / 2 / zoom
+                for h in marks[i].handles {
+                    let box = NSBezierPath(rect: NSRect(x: h.x - half, y: h.y - half, width: 2 * half, height: 2 * half))
+                    box.lineWidth = 1.5 / zoom
+                    NSColor.white.setFill()
+                    box.fill()
+                    box.stroke()
+                }
+            }
         }
         if let c = draftCrop ?? crop {
             let shade = NSBezierPath(rect: bounds)
@@ -589,6 +678,27 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         selected = nil; commit { marks.remove(at: i) }
     }
 
+    /// Handle side on screen (points at 100 % zoom); hits count up to 3 more around it.
+    private static let handleSize: CGFloat = 8
+    /// Handle drag (ED-36): mark index, handle index, marks as they were (undo, and the drag's base).
+    private var resizing: (index: Int, handle: Int, original: [Mark])?
+
+    /// The selected mark's handle under `p`, if any; none while cropping or typing.
+    private func handleAt(_ p: CGPoint) -> Int? {
+        guard tool != .crop, textField == nil, let i = selected, marks.indices.contains(i) else { return nil }
+        let reach = (Self.handleSize / 2 + 3) / max(enclosingScrollView?.magnification ?? 1, 0.05)
+        return marks[i].handles.indices.reversed().first { abs(p.x - marks[i].handles[$0].x) <= reach && abs(p.y - marks[i].handles[$0].y) <= reach }
+    }
+
+    /// Resize cursor: left-right / up-down for edge middles, crosshair for corners and arrow ends
+    /// (macOS 13 has no diagonal resize cursor).
+    private func handleCursor(_ m: Mark, _ h: Int) -> NSCursor {
+        guard let f = m.handleFraction(h) else { return .crosshair }
+        if f.u == 0.5 { return .resizeUpDown }
+        if f.v == 0.5 { return .resizeLeftRight }
+        return .crosshair
+    }
+
     private func hitMark(at p: CGPoint) -> Int? {
         marks.indices.reversed().first { $0 != editingIndex && marks[$0].contains(p) }
     }
@@ -597,7 +707,11 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         super.updateTrackingAreas()
         if trackingAreas.isEmpty { addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .cursorUpdate, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)) }
     }
-    override func mouseMoved(with event: NSEvent) { (tool == .move || hitMark(at: point(event)) != nil ? NSCursor.openHand : .crosshair).set() }
+    override func mouseMoved(with event: NSEvent) {
+        let p = point(event)
+        if let h = handleAt(p), let i = selected { return handleCursor(marks[i], h).set() }
+        (tool == .move || hitMark(at: p) != nil ? NSCursor.openHand : .crosshair).set()
+    }
     override func cursorUpdate(with event: NSEvent) { mouseMoved(with: event) }
 
     private func point(_ event: NSEvent) -> CGPoint {
@@ -608,6 +722,11 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self) // ends a running text edit first
         start = point(event)
+        if let h = handleAt(start), let i = selected {
+            resizing = (i, h, marks)
+            handleCursor(marks[i], h).set()
+            return
+        }
         if tool != .crop, let i = hitMark(at: start) {
             selected = i
             moving = (i, marks)
@@ -634,6 +753,13 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
 
     override func mouseDragged(with event: NSEvent) {
         let p = point(event)
+        if let r = resizing {
+            // Too small to keep (a click-sized box or arrow): stays at the last good size.
+            let resized = r.original[r.index].resized(handle: r.handle, to: p)
+            if resized.isMeaningful { marks[r.index] = resized }
+            needsDisplay = true
+            return
+        }
         if let m = moving {
             marks[m.index] = m.original[m.index].offsetBy(dx: p.x - start.x, dy: p.y - start.y)
             needsDisplay = true
@@ -654,6 +780,16 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let r = resizing {
+            resizing = nil
+            if hypot(point(event).x - start.x, point(event).y - start.y) > 0.5 {
+                recordChange(undoTo: (r.original, crop, image)) // one undo step
+            } else {
+                marks = r.original
+                needsDisplay = true
+            }
+            return
+        }
         if let m = moving {
             moving = nil
             NSCursor.openHand.set()

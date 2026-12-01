@@ -42,6 +42,10 @@ Keys while the canvas has focus: Delete/Backspace removes the selected mark; Esc
 deselects and switches to Move. A click on a mark selects it, drag moves it (one undo step), a
 click without moving on a text edits it.
 
+| Id | Requirement | Mac | Win |
+|---|---|---|---|
+| ED-36 | Resize handles on the selected mark (every tool except Crop; not while typing): square white 8 px handles with a blue edge, same size at any zoom, hit area 3 px around. Arrow: start and tip. Box, ellipse, highlight, pixelate, blur: 4 corners + 4 edge middles; the dragged edges follow, the opposite ones stay, dragging past flips. Text, number, ✓ / ✗: 4 corners of the selection frame scale the mark around its centre, 0.25–8 × (font, badge and stroke together). A size too small to keep (box ≤ 3 px, arrow ≤ 4 px) stays at the last good size. One undo step per drag. Cursor: resize arrows on edge middles, diagonal (Win) or crosshair (Mac) on corners. Geometry: `SlyyShot.Core.Handles` (T-CORE-120..134), Mac twin `Mark.resized(handle:to:)`. | yes | impl |
+
 ## Colour and width
 
 | Id | Requirement | Mac | Win |

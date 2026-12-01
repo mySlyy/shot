@@ -1,7 +1,10 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
-## 2.7.2
+## 2.8.0
 
+- Editor: resize marks. Select a mark and drag its handles: arrow ends, the corners and edges of
+  boxes, ellipses, highlights, pixelate and blur areas; the corners of text, numbers and ✓ / ✗
+  scale them. One undo step per drag.
 - Light app icon: white with the black viewfinder and the blue Slyy dot (Dock, ⌘-Tab, Finder).
 
 ## 2.7.1
