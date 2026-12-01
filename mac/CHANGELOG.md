@@ -1,5 +1,9 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.7.2
+
+- Light app icon: white with the black viewfinder and the blue Slyy dot (Dock, ⌘-Tab, Finder).
+
 ## 2.7.1
 
 - ⌘-Tab switches back to Slyy Shot: while an editor or Keyboard Shortcuts is open the app shows in
