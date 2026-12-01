@@ -4,7 +4,7 @@
 - src/SlyyShot/Assets/{capture,copy,trash}.wav: short synthesized sounds (no third-party audio,
   no licence questions). capture = bright "tink", copy = soft "pop", trash = short noise swoosh.
 - src/SlyyShot/Assets/slyyshot.ico: from mac/Resources/AppIcon.png (mac/scripts/make_icon.py), margin cropped (needs Pillow).
-- installer/wizard*.bmp: Inno Setup side image (ink, mark, name; spec REL-06) at 100 % and 200 %, and the small
+- installer/wizard*.bmp: Inno Setup side image (light, mark, name; spec REL-06) at 100 % and 200 %, and the small
   top-right image (the icon). No version in the image: it would go stale.
 
 Usage: python3 win/scripts/make_assets.py
@@ -67,7 +67,8 @@ def swoosh():
 INSTALLER = ROOT / "win" / "installer"
 INK = (0x0A, 0x0A, 0x0A)
 ACCENT = (0x2B, 0x3B, 0xFF)
-MUTED = (0xA3, 0xA3, 0xA3)
+PAPER = (0xF4, 0xF4, 0xF2)
+MUTED = (0x5C, 0x5C, 0x5C)  # secondary text on paper, 6.4:1
 
 
 def app_icon():
@@ -92,16 +93,16 @@ def font(size, bold=False):
 
 
 def wizard(scale):
-    """164 x 314 (x scale): ink panel, blue dot + "slyy", product name, site at the bottom."""
+    """164 x 314 (x scale): light (paper) panel, blue dot + "slyy", product name, site at the bottom."""
     from PIL import Image, ImageDraw
     w, h = 164 * scale, 314 * scale
-    img = Image.new("RGB", (w, h), INK)
+    img = Image.new("RGB", (w, h), PAPER)
     d = ImageDraw.Draw(img)
     x, y = 18 * scale, 24 * scale
     r = 5 * scale
     d.ellipse([x, y + 4 * scale, x + 2 * r, y + 4 * scale + 2 * r], fill=ACCENT)
-    d.text((x + 2 * r + 8 * scale, y - 2 * scale), "slyy", font=font(18 * scale, bold=True), fill=(255, 255, 255))
-    d.text((x, y + 44 * scale), "Slyy Shot", font=font(15 * scale, bold=True), fill=(255, 255, 255))
+    d.text((x + 2 * r + 8 * scale, y - 2 * scale), "slyy", font=font(18 * scale, bold=True), fill=INK)
+    d.text((x, y + 44 * scale), "Slyy Shot", font=font(15 * scale, bold=True), fill=INK)
     d.text((x, y + 66 * scale), "Screenshots, marked up", font=font(10 * scale), fill=MUTED)
     d.text((x, h - 36 * scale), "slyy.ai/tools/shot", font=font(10 * scale), fill=MUTED)
     path = INSTALLER / f"wizard-{100 * scale}.bmp"

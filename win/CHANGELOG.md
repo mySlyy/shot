@@ -1,5 +1,10 @@
 # Slyy Shot for Windows changelog
 
+## 0.2.1
+
+- Light app icon (white with the black viewfinder and the blue Slyy dot) and light installer
+  images, same as Slyy Shot 2.7.2 for the Mac.
+
 ## 0.2.0
 
 - New look in Slyy colours, same as Slyy Shot 2.7.0 for the Mac: dark thumbnail panel with the
