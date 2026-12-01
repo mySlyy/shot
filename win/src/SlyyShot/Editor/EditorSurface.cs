@@ -25,6 +25,8 @@ internal sealed class EditorSurface : Canvas
     private Rect? draftCrop;
     private Point start;
     private (int Index, List<Mark> Original)? moving;
+    /// <summary>Handle drag (ED-36): mark index, handle index, marks as they were (undo, and the drag's base).</summary>
+    private (int Index, int Handle, List<Mark> Original)? resizing;
     private int? selected;
 
     // text typed in place
@@ -92,11 +94,15 @@ internal sealed class EditorSurface : Canvas
         if (draft is not null) visible = visible.Append(draft);
         MarkRenderer.Render(dc, Image, Full, visible, Filtered, ppd);
         if (Crop is not null) dc.Pop();
-        if (selected is { } s && s < marks.Count)
+        if (selected is { } s && s < marks.Count && s != editingIndex)
         {
-            var b = marks[s].Bounds;
-            b.Inflate(4, 4);
-            dc.DrawRectangle(null, new Pen(Brand.B(Brand.Accent), 1.5 / viewScale) { DashStyle = new DashStyle(new double[] { 3, 2 }, 0) }, b);
+            var accent = new Pen(Brand.B(Brand.Accent), 1.5 / viewScale);
+            dc.DrawRectangle(null, new Pen(accent.Brush, accent.Thickness) { DashStyle = new DashStyle(new double[] { 3, 2 }, 0) }, marks[s].Frame);
+            if (tool != Tool.Crop) // ED-36: square white handles with a blue edge, same size at any zoom
+            {
+                var half = HandleSize / 2 / viewScale;
+                foreach (var h in marks[s].Handles) dc.DrawRectangle(Brushes.White, accent, new Rect(h.X - half, h.Y - half, 2 * half, 2 * half));
+            }
         }
         if (PendingCrop is { } p) // ED-34: outside dimmed in ink, dashed blue border, pixel size tag in blue
         {
@@ -189,6 +195,29 @@ internal sealed class EditorSurface : Canvas
         selected = null;
     }
 
+    /// <summary>Handle side on screen (DIPs at 100 % zoom); hits count up to 3 more around it.</summary>
+    private const double HandleSize = 8;
+
+    /// <summary>The selected mark's handle under `p` (ED-36), if any; none while cropping or typing.</summary>
+    private int? HandleAt(Point p)
+    {
+        if (tool == Tool.Crop || textField is not null || selected is not { } i || i >= marks.Count) return null;
+        var reach = (HandleSize / 2 + 3) / viewScale;
+        var hs = marks[i].Handles;
+        for (var j = hs.Length - 1; j >= 0; j--)
+            if (Math.Abs(p.X - hs[j].X) <= reach && Math.Abs(p.Y - hs[j].Y) <= reach) return j;
+        return null;
+    }
+
+    /// <summary>Resize cursor for a handle: diagonal for corners, horizontal / vertical for edge middles, move for arrow ends.</summary>
+    private static Cursor HandleCursor(Mark m, int h) => m.HandleFraction(h) switch
+    {
+        null => Cursors.SizeAll,
+        ({ } u, { } v) when u == 0.5 => Cursors.SizeNS,
+        ({ } u, { } v) when v == 0.5 => Cursors.SizeWE,
+        ({ } u, { } v) => u == v ? Cursors.SizeNWSE : Cursors.SizeNESW,
+    };
+
     private int? HitMark(Point p)
     {
         for (var i = marks.Count - 1; i >= 0; i--) if (marks[i].Contains(p)) return i;
@@ -207,6 +236,13 @@ internal sealed class EditorSurface : Canvas
         Focus();
         start = Clamp(e.GetPosition(this));
         e.Handled = true;
+        if (HandleAt(e.GetPosition(this)) is { } handle && selected is { } sel)
+        {
+            resizing = (sel, handle, marks.ToList());
+            CaptureMouse();
+            Mouse.OverrideCursor = HandleCursor(marks[sel], handle);
+            return;
+        }
         if (tool != Tool.Crop && HitMark(start) is { } i)
         {
             selected = i;
@@ -249,8 +285,20 @@ internal sealed class EditorSurface : Canvas
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (!IsMouseCaptured) return;
+        if (!IsMouseCaptured)
+        {
+            // Hover: resize cursor over a handle of the selected mark, else the tool's cursor.
+            Cursor = HandleAt(e.GetPosition(this)) is { } h && selected is { } i ? HandleCursor(marks[i], h) : CursorFor(tool);
+            return;
+        }
         var p = Clamp(e.GetPosition(this));
+        if (resizing is { } rs)
+        {
+            // Too small to keep (a click-sized box or arrow): stays at the last good size.
+            if (rs.Original[rs.Index].Resized(rs.Handle, p) is { IsMeaningful: true } resized) marks[rs.Index] = resized;
+            InvalidateVisual();
+            return;
+        }
         if (moving is { } m)
         {
             marks[m.Index] = m.Original[m.Index].Offset(p.X - start.X, p.Y - start.Y);
@@ -278,6 +326,13 @@ internal sealed class EditorSurface : Canvas
         ReleaseMouseCapture();
         Mouse.OverrideCursor = null;
         var p = Clamp(e.GetPosition(this));
+        if (resizing is { } rs)
+        {
+            resizing = null;
+            if (marks[rs.Index] != rs.Original[rs.Index]) { undo.Push((rs.Original, Crop, Image)); Touched(); } // one undo step
+            else InvalidateVisual();
+            return;
+        }
         if (moving is { } m)
         {
             moving = null;

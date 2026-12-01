@@ -1,5 +1,20 @@
 {
   "description": "SlyyShot.Core cases (spec ids in 'spec'). Run by tests/SlyyShot.Tests/CoreCaseTests.cs on any OS.",
+  "resize_box": [
+    { "id": "T-CORE-120", "spec": "ED-36", "name": "bottom-right corner grows both", "box": [10, 10, 100, 50], "handle": 4, "to": [150, 80], "expect": [10, 10, 140, 70] },
+    { "id": "T-CORE-121", "spec": "ED-36", "name": "top-left corner, opposite corner stays", "box": [10, 10, 100, 50], "handle": 0, "to": [0, 5], "expect": [0, 5, 110, 55] },
+    { "id": "T-CORE-122", "spec": "ED-36", "name": "right edge: width only", "box": [10, 10, 100, 50], "handle": 3, "to": [60, 999], "expect": [10, 10, 50, 50] },
+    { "id": "T-CORE-123", "spec": "ED-36", "name": "top edge: height only", "box": [10, 10, 100, 50], "handle": 1, "to": [999, 30], "expect": [10, 30, 100, 30] },
+    { "id": "T-CORE-124", "spec": "ED-36", "name": "dragged past the opposite edge: flips, stays normalised", "box": [10, 10, 100, 50], "handle": 7, "to": [130, 0], "expect": [110, 10, 20, 50] },
+    { "id": "T-CORE-125", "spec": "ED-36", "name": "bottom-left corner to the opposite corner: empty", "box": [10, 10, 100, 50], "handle": 6, "to": [110, 10], "expect": [110, 10, 0, 0] }
+  ],
+  "scale_handle": [
+    { "id": "T-CORE-130", "spec": "ED-36", "name": "twice the distance: twice the scale", "scale": 1, "center": [0, 0], "from": [10, 0], "to": [20, 0], "expect": 2 },
+    { "id": "T-CORE-131", "spec": "ED-36", "name": "half the distance, other direction", "scale": 2, "center": [50, 50], "from": [60, 50], "to": [50, 45], "expect": 1 },
+    { "id": "T-CORE-132", "spec": "ED-36", "name": "clamped to the minimum", "scale": 1, "center": [0, 0], "from": [10, 0], "to": [0, 0], "expect": 0.25 },
+    { "id": "T-CORE-133", "spec": "ED-36", "name": "clamped to the maximum", "scale": 4, "center": [0, 0], "from": [1, 0], "to": [100, 0], "expect": 8 },
+    { "id": "T-CORE-134", "spec": "ED-36", "name": "handle on the centre: unchanged", "scale": 1.5, "center": [5, 5], "from": [5, 5], "to": [50, 50], "expect": 1.5 }
+  ],
   "naming": [
     { "id": "T-CORE-001", "spec": "CAP-05", "name": "empty folder, nothing stored", "names": [], "last": 0, "existing": [], "expect": 1 },
     { "id": "T-CORE-002", "spec": "CAP-05", "name": "folder higher than stored", "names": ["slyy-00007.png", "slyy-00003.png"], "last": 4, "existing": [], "expect": 8 },
