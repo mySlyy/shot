@@ -1,5 +1,12 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.9.0
+
+- Editor: new Line tool (key L), a straight line without a head; moves, recolours and resizes by
+  its ends like the arrow.
+- Editor: T cycles the width Thin > Medium > Thick (and restyles the selected mark). Text is now
+  on E.
+
 ## 2.8.0
 
 - Editor: resize marks. Select a mark and drag its handles: arrow ends, the corners and edges of

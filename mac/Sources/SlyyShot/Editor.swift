@@ -6,16 +6,17 @@ import UniformTypeIdentifiers
 // (undoable) and flattened into the PNG on save/copy.
 
 enum Tool: Int, CaseIterable {
-    case move, arrow, rect, ellipse, highlight, text, number, check, cross, pixelate, blur, crop
+    case move, arrow, line, rect, ellipse, highlight, text, number, check, cross, pixelate, blur, crop
 
     private var info: (title: String, symbol: String, key: String) {
         switch self {
         case .move: return ("Move (V)", "hand.point.up.left", "v")
         case .arrow: return ("Arrow (A)", "arrow.up.right", "a")
+        case .line: return ("Line (L)", "line.diagonal", "l")
         case .rect: return ("Box (R)", "rectangle", "r")
         case .ellipse: return ("Ellipse (O)", "circle", "o")
         case .highlight: return ("Highlight (H)", "highlighter", "h")
-        case .text: return ("Text (T)", "textformat", "t")
+        case .text: return ("Text (E)", "textformat", "e")
         case .number: return ("Number (N)", "number", "n")
         case .check: return ("Accept ✓ (Y)", "checkmark", "y")
         case .cross: return ("Refuse ✗ (W)", "xmark", "w")
@@ -65,6 +66,8 @@ struct Mark {
     var width: CGFloat
     /// Image resizes (⇧⌘R) shrink/grow marks with the shot; new marks start at 1.
     var scale: CGFloat = 1
+    /// ED-37: false for a Line (an arrow kind without the head); move, resize, hit test as the arrow.
+    var head = true
 
     /// Stroke width as drawn.
     var lineWidth: CGFloat { width * scale }
@@ -284,6 +287,8 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
     var lineWidth: CGFloat = 4 { didSet { styleTextField() } }
     var onChange: (() -> Void)?
     var onToolChange: ((Tool) -> Void)?
+    /// T (no modifier): next line width, Thin > Medium > Thick > Thin (ED-23); the editor owns the picker.
+    var onCycleWidth: (() -> Void)?
     /// Applied crop changed (set/undone): the stage moves its shadow.
     var onCropChange: (() -> Void)?
     /// Shot resized (or resize undone): the stage follows the canvas size.
@@ -423,6 +428,13 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         m.color.setStroke()
         m.color.setFill()
         switch m.kind {
+        case .arrow(let a, let b) where !m.head: // Line: round caps, full length
+            let line = NSBezierPath()
+            line.lineWidth = m.lineWidth
+            line.lineCapStyle = .round
+            line.move(to: a)
+            line.line(to: b)
+            line.stroke()
         case .arrow(let a, let b):
             let angle = atan2(b.y - a.y, b.x - a.x)
             let head = max(12, m.width * 4) * m.scale
@@ -768,6 +780,7 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         let r = CGRect(x: min(start.x, p.x), y: min(start.y, p.y), width: abs(p.x - start.x), height: abs(p.y - start.y))
         switch tool {
         case .arrow: draft = Mark(kind: .arrow(start, p), color: color, width: lineWidth)
+        case .line: draft = Mark(kind: .arrow(start, p), color: color, width: lineWidth, head: false)
         case .rect: draft = Mark(kind: .rect(r), color: color, width: lineWidth)
         case .ellipse: draft = Mark(kind: .ellipse(r), color: color, width: lineWidth)
         case .highlight: draft = Mark(kind: .highlight(r), color: color, width: lineWidth)
@@ -815,6 +828,8 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if mods.isEmpty, let t = Tool.allCases.first(where: { $0.key == chars }) {
             tool = t
+        } else if mods.isEmpty, chars == "t" { // ED-23: T cycles the width (Text is E)
+            onCycleWidth?()
         } else if event.keyCode == 51 || event.keyCode == 117, selected != nil { // Delete / forward delete
             deleteSelection()
         } else if event.keyCode == 36 || event.keyCode == 76, let c = pendingCrop { // Return: crop
@@ -1151,6 +1166,12 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
         buildUI()
         canvas.onChange = { [weak self] in self?.updateTitle(); self?.updateStatus() }
         canvas.onToolChange = { [weak self] t in self?.showTool(t) }
+        canvas.onCycleWidth = { [weak self] in
+            guard let self else { return }
+            let i = (self.widths.selected + 1) % Editor.widthSteps.count
+            self.widths.select(i)
+            self.widthChanged(i)
+        }
         canvas.onSelectionChange = { [weak self] mark in
             guard let self, let mark else { return }
             self.showColor(mark.color)
@@ -1161,7 +1182,7 @@ final class Editor: NSObject, NSWindowDelegate, NSPopoverDelegate {
     }
 
     private func buildUI() {
-        // ED-34: 12 square tool buttons, key letter in mono, active tool blue.
+        // ED-34: 13 square tool buttons, key letter in mono, active tool blue.
         for t in Tool.allCases {
             let b = ToolButton(symbol: t.symbol, label: t.title, key: t.key, target: self, action: #selector(toolChanged(_:)))
             b.tag = t.rawValue

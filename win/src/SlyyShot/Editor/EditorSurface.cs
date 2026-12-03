@@ -309,6 +309,7 @@ internal sealed class EditorSurface : Canvas
         draft = tool switch
         {
             Tool.Arrow => new Mark { Kind = MarkKind.Arrow, A = start, B = p, Color = Color, Width = LineWidth },
+            Tool.Line => new Mark { Kind = MarkKind.Arrow, A = start, B = p, Color = Color, Width = LineWidth, Head = false },
             Tool.Box => new Mark { Kind = MarkKind.Box, R = r, Color = Color, Width = LineWidth },
             Tool.Ellipse => new Mark { Kind = MarkKind.Ellipse, R = r, Color = Color, Width = LineWidth },
             Tool.Highlight => new Mark { Kind = MarkKind.Highlight, R = r, Color = Color, Width = LineWidth },
