@@ -135,7 +135,7 @@ internal sealed class EditorWindow : Window
         var bar = new DockPanel { LastChildFill = false, Margin = new Thickness(10, 6, 12, 6) };
         TextElement.SetFontFamily(bar, Brand.Ui);
 
-        // ED-34: 12 square tool buttons, key letter in mono, active tool blue.
+        // ED-34: 13 square tool buttons, key letter in mono, active tool blue.
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var t in Tools.All)
         {
@@ -172,14 +172,7 @@ internal sealed class EditorWindow : Window
         {
             var index = i;
             widths[i] = Brand.WidthToggle(bars[i], widthNames[i] + " line / text and number size");
-            widths[i].Click += (_, _) =>
-            {
-                SelectWidth(index);
-                var w = Tools.WidthSteps[index];
-                if (surface.LineWidth == w) return;
-                surface.LineWidth = w;
-                surface.UpdateSelection(m => m with { Width = w });
-            };
+            widths[i].Click += (_, _) => ApplyWidth(index);
             widthRow.Children.Add(widths[i]);
         }
         SelectWidth(1);
@@ -230,6 +223,16 @@ internal sealed class EditorWindow : Window
     private void SelectWidth(int index)
     {
         for (var i = 0; i < widths.Length; i++) widths[i].IsChecked = i == index;
+    }
+
+    /// <summary>ED-23: shows the width as chosen and restyles the selected mark (click on a width, or T).</summary>
+    private void ApplyWidth(int index)
+    {
+        SelectWidth(index);
+        var w = Tools.WidthSteps[index];
+        if (surface.LineWidth == w) return;
+        surface.LineWidth = w;
+        surface.UpdateSelection(m => m with { Width = w });
     }
 
     private void SetZoom(double z)
@@ -343,6 +346,11 @@ internal sealed class EditorWindow : Window
         if (surface.IsTyping) return; // Ctrl+C / V / X / A / Z and letters belong to the text field
         if (ctrl && key == Key.Z) { surface.Undo(); e.Handled = true; }
         else if (ctrl && key == Key.C) { CopyImage(); e.Handled = true; }
+        else if (mods == ModifierKeys.None && key == Key.T) // ED-23: T cycles Thin > Medium > Thick (Text is E)
+        {
+            ApplyWidth((NearestWidth(surface.LineWidth) + 1) % Tools.WidthSteps.Length);
+            e.Handled = true;
+        }
         else if (mods == ModifierKeys.None && surface.HandleKey(key)) e.Handled = true;
     }
 
@@ -522,6 +530,7 @@ internal static class Icons
         {
             case Tool.Move: Add(P("M8,0 L11,3 H9 V7 H13 V5 L16,8 L13,11 V9 H9 V13 H11 L8,16 L5,13 H7 V9 H3 V11 L0,8 L3,5 V7 H7 V3 H5 Z", fill: true)); break;
             case Tool.Arrow: Add(P("M3,13 L11,5")); Add(P("M14,2 L7,3.5 L12.5,9 Z", fill: true)); break;
+            case Tool.Line: Add(P("M3,13 L13,3")); break;
             case Tool.Box: Add(P("M2,3 H14 V13 H2 Z")); break;
             case Tool.Ellipse: Add(P("M1.5,8 A6.5,5.5 0 1 1 14.5,8 A6.5,5.5 0 1 1 1.5,8 Z")); break;
             case Tool.Highlight: Add(P("M1,5 H15 V11 H1 Z", fill: true, opacity: 0.45)); break;

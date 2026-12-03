@@ -7,7 +7,7 @@ using System.Windows.Media;
 namespace SlyyShot.Editor;
 
 /// <summary>Editor tools (spec ED-10..ED-21), in toolbar order, with their keys.</summary>
-public enum Tool { Move, Arrow, Box, Ellipse, Highlight, Text, Number, Check, Cross, Pixelate, Blur, Crop }
+public enum Tool { Move, Arrow, Line, Box, Ellipse, Highlight, Text, Number, Check, Cross, Pixelate, Blur, Crop }
 
 internal static class Tools
 {
@@ -17,10 +17,11 @@ internal static class Tools
     {
         Tool.Move => ("Move (V)", 'V'),
         Tool.Arrow => ("Arrow (A)", 'A'),
+        Tool.Line => ("Line (L)", 'L'),
         Tool.Box => ("Box (R)", 'R'),
         Tool.Ellipse => ("Ellipse (O)", 'O'),
         Tool.Highlight => ("Highlight (H)", 'H'),
-        Tool.Text => ("Text (T)", 'T'),
+        Tool.Text => ("Text (E)", 'E'),
         Tool.Number => ("Number (N)", 'N'),
         Tool.Check => ("Accept ✓ (Y)", 'Y'),
         Tool.Cross => ("Refuse ✗ (W)", 'W'),
@@ -56,6 +57,8 @@ public sealed record Mark
     public int Number { get; init; }
     /// <summary>Stamp: true = accept ✓, false = refuse ✗.</summary>
     public bool Accept { get; init; }
+    /// <summary>ED-37: false for a Line (an arrow without the head); move, resize, hit test as the arrow.</summary>
+    public bool Head { get; init; } = true;
 
     public double LineWidth => Width * Scale;
     public double FontSize => FontSizeFor(Width) * Scale;
@@ -239,11 +242,12 @@ internal static class MarkRenderer
         {
             case MarkKind.Arrow:
             {
+                var pen = new Pen(brush, m.LineWidth) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                if (!m.Head) { dc.DrawLine(pen, m.A, m.B); break; } // Line: round caps, full length
                 var v = m.B - m.A;
                 var angle = Math.Atan2(v.Y, v.X);
                 var head = Math.Max(12, m.Width * 4) * m.Scale;
                 var shaftEnd = new Point(m.B.X - Math.Cos(angle) * head * 0.8, m.B.Y - Math.Sin(angle) * head * 0.8);
-                var pen = new Pen(brush, m.LineWidth) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
                 dc.DrawLine(pen, m.A, shaftEnd);
                 var tip = new StreamGeometry();
                 using (var g = tip.Open())

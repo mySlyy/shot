@@ -21,16 +21,17 @@ Tools, colour menu, width menu, spacer, Undo, Delete, Copy, Save (accent).
 
 ## Tools
 
-Key without modifiers selects the tool. Default tool: Arrow.
+Key without modifiers selects the tool; T cycles the width (ED-23). Default tool: Arrow.
 
 | Id | Tool | Key | Behaviour |
 |---|---|---|---|
 | ED-10 | Move | V | click selects, drag moves (selection also works in every other tool except Crop) |
 | ED-11 | Arrow | A | drag; head = max(12, width × 4) × scale, ±π/7, round cap shaft; kept if longer than 4 pt |
+| ED-37 | Line | L | drag; straight line with round caps, no head; otherwise an arrow (kept if longer than 4 pt, moves, recolours, resizes by its two ends) |
 | ED-12 | Box | R | drag; stroked rounded rect (radius 3); kept if > 3 × 3 |
 | ED-13 | Ellipse | O | drag; stroked |
 | ED-14 | Highlight | H | drag; filled rect, colour at 35% alpha |
-| ED-15 | Text | T | click opens an in-place field; bold system font, size 12 + width × 4; soft black shadow (60%, blur 3); Return places, Shift+Return (and Alt+Return) inserts a line break, field grows with width and lines, top edge fixed; empty text not placed; click on a placed text edits it |
+| ED-15 | Text | E | click opens an in-place field; bold system font, size 12 + width × 4; soft black shadow (60%, blur 3); Return places, Shift+Return (and Alt+Return) inserts a line break, field grows with width and lines, top edge fixed; empty text not placed; click on a placed text edits it |
 | ED-16 | Number | N | click places the next number (highest on the shot + 1) in a filled pill badge with shadow; digit black or white by WCAG contrast (ED-24) |
 | ED-17 | Accept ✓ | Y | click places a round badge, always green #219640, white/black check by contrast |
 | ED-18 | Refuse ✗ | W | click places a round badge, always red #E5372C |
@@ -44,16 +45,16 @@ click without moving on a text edits it.
 
 | Id | Requirement | Mac | Win |
 |---|---|---|---|
-| ED-36 | Resize handles on the selected mark (every tool except Crop; not while typing): square white 8 px handles with a blue edge, same size at any zoom, hit area 3 px around. Arrow: start and tip. Box, ellipse, highlight, pixelate, blur: 4 corners + 4 edge middles; the dragged edges follow, the opposite ones stay, dragging past flips. Text, number, ✓ / ✗: 4 corners of the selection frame scale the mark around its centre, 0.25–8 × (font, badge and stroke together). A size too small to keep (box ≤ 3 px, arrow ≤ 4 px) stays at the last good size. One undo step per drag. Cursor: resize arrows on edge middles, diagonal (Win) or crosshair (Mac) on corners. Geometry: `SlyyShot.Core.Handles` (T-CORE-120..134), Mac twin `Mark.resized(handle:to:)`. | yes | impl |
+| ED-36 | Resize handles on the selected mark (every tool except Crop; not while typing): square white 8 px handles with a blue edge, same size at any zoom, hit area 3 px around. Arrow and line: start and end. Box, ellipse, highlight, pixelate, blur: 4 corners + 4 edge middles; the dragged edges follow, the opposite ones stay, dragging past flips. Text, number, ✓ / ✗: 4 corners of the selection frame scale the mark around its centre, 0.25–8 × (font, badge and stroke together). A size too small to keep (box ≤ 3 px, arrow ≤ 4 px) stays at the last good size. One undo step per drag. Cursor: resize arrows on edge middles, diagonal (Win) or crosshair (Mac) on corners. Geometry: `SlyyShot.Core.Handles` (T-CORE-120..134), Mac twin `Mark.resized(handle:to:)`. | yes | impl |
 
 ## Colour and width
 
 | Id | Requirement | Mac | Win |
 |---|---|---|---|
 | ED-22 | Colour menu: Apple's 12 system colours, fixed light-mode sRGB, as swatches with names; the button shows the current colour, the matching item is checked. Default Red. Changing the colour recolours the selected mark. | yes | impl |
-| ED-23 | Width menu Thin / Medium / Thick = 2 / 4 / 8 (default Medium): stroke width, and text / number size. Changing it restyles the selected mark; selecting a mark shows its width. | yes | impl |
+| ED-23 | Width menu Thin / Medium / Thick = 2 / 4 / 8 (default Medium): stroke width, and text / number size. Changing it restyles the selected mark; selecting a mark shows its width. Key T (no modifier, not while typing) picks the next width, Thick wraps to Thin. | yes | impl |
 | ED-24 | Badge text colour: white if its contrast to the badge is ≥ 3:1 (WCAG AA large), else whichever of black / white contrasts more. Relative luminance per WCAG 2 in sRGB. | yes | impl |
-| ED-34 | Toolbar (007): 12 square 40 px tool buttons with the key letter in mono, active tool blue with a white icon; divider; colour menu; Thin / Medium / Thick as three square buttons (selected ink); right: Undo and Trash as icons, Copy as a link, Save filled blue. | yes | impl |
+| ED-34 | Toolbar (007): 13 square 40 px tool buttons with the key letter in mono, active tool blue with a white icon; divider; colour menu; Thin / Medium / Thick as three square buttons (selected ink); right: Undo and Trash as icons, Copy as a link, Save filled blue. | yes | impl |
 | ED-35 | Status line under the shot, ink, mono: pixel size (after crop), zoom %, file type, folder; while Crop is active also "Return applies · Esc cancels" (Win: Enter). | yes | impl |
 
 Palette (name, sRGB hex):
