@@ -83,9 +83,9 @@ final class ShotPreview: NSObject {
         edit.keyEquivalent = "\r"
         copyButton.target = self
         copyButton.action = #selector(copyImage)
-        copyButton.linkColor = .white
+        copyButton.linkColor = Brand.white
         let reveal = BrandButton("Show", style: .link, target: self, action: #selector(reveal))
-        reveal.linkColor = .white
+        reveal.linkColor = Brand.white
         reveal.toolTip = "Show in Finder"
         let px = image.representations.first.map { "\($0.pixelsWide) × \($0.pixelsHigh)" } ?? ""
         let pixels = Brand.monoLabel(px, size: 10, color: Brand.onInkMuted)

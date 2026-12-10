@@ -18,21 +18,52 @@ enum Brand {
 
     /// Toolbar and window surfaces: white / ink text in light mode, near-black / white in dark mode.
     static let surface = NSColor(name: nil) { $0.isDark ? hex(0x1C1C1E) : .white }
-    static let onSurface = NSColor(name: nil) { $0.isDark ? .white : ink }
-    static let onSurfaceMuted = NSColor(name: nil) { $0.isDark ? onInkMuted : muted }
+    static let onSurface = NSColor(name: nil) { onSurfaceText($0) }
+    static let onSurfaceMuted = NSColor(name: nil) { onSurfaceMutedText($0) }
     static let surfaceRule = NSColor(name: nil) { $0.isDark ? hex(0x3A3A3C) : rule }
 
     static func hex(_ v: Int) -> NSColor {
         NSColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
     }
 
-    /// `c` as a fixed sRGB colour for the current drawing appearance. Text attributes only get fixed colours:
-    /// a dynamic NSColor(name:dynamicProvider:) in an attributed string intermittently crashed CoreText
-    /// ("attempt to insert nil object", editor toolbar key letters, 2.7.0).
-    static func fixed(_ c: NSColor) -> NSColor { c.usingColorSpace(.sRGB) ?? c }
+    /// Text colours, picked for the view's appearance as plain sRGB colours: text attributes (NSAttributedString)
+    /// get no dynamic NSColor(name:dynamicProvider:). (2.7.1 suspected them for the CoreText crash; the cause
+    /// was the font, see `font` below. Plain colours stay: simpler than converting a dynamic one.)
+    static let white = hex(0xFFFFFF)
+    static func onSurfaceText(_ a: NSAppearance) -> NSColor { a.isDark ? white : ink }
+    static func onSurfaceMutedText(_ a: NSAppearance) -> NSColor { a.isDark ? onInkMuted : muted }
 
-    static func ui(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: size, weight: weight) }
-    static func mono(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { .monospacedSystemFont(ofSize: size, weight: weight) }
+    // Fonts are made once per kind, size and weight and then reused (every font in the app comes from here).
+    // A font made fresh inside draw(_:) crashed CoreText now and then: "-[__NSPlaceholderDictionary
+    // initWithObjects:forKeys:count:]: attempt to insert nil object" in NSAttributedString.size(), ToolButton key
+    // letters, 2.7.0 and 2.9.0 (macOS 26.3). Reproduced with many redraws while switching light / dark mode:
+    // fresh font 5 of 6 runs crashed, kept font 0 of 4; the text colour made no difference.
+    static func ui(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {
+        font("ui", size, weight) { .systemFont(ofSize: size, weight: weight) }
+    }
+    static func mono(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {
+        font("mono", size, weight) { .monospacedSystemFont(ofSize: size, weight: weight) }
+    }
+    /// Text marks and the text field (ED-15).
+    static func bold(_ size: CGFloat) -> NSFont { font("bold", size, .bold) { .boldSystemFont(ofSize: size) } }
+    /// Number badges (ED-16).
+    static func monoDigits(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
+        font("digits", size, weight) { .monospacedDigitSystemFont(ofSize: size, weight: weight) }
+    }
+    /// Window title (rename hit area).
+    static var titleBar: NSFont { font("title", 0, .regular) { .titleBarFont(ofSize: 0) } }
+
+    private static let fontLock = NSLock()
+    private static var fonts: [String: NSFont] = [:]
+    private static func font(_ kind: String, _ size: CGFloat, _ weight: NSFont.Weight, make: () -> NSFont) -> NSFont {
+        let key = "\(kind) \(size) \(weight.rawValue)"
+        fontLock.lock(); defer { fontLock.unlock() }
+        if let f = fonts[key] { return f }
+        if fonts.count > 512 { fonts.removeAll() } // zoom and mark scale make many sizes; keep the cache small
+        let f = make()
+        fonts[key] = f
+        return f
+    }
 
     /// Label in SF Mono (file names, sizes, shortcuts).
     static func monoLabel(_ s: String, size: CGFloat = 11, color: NSColor) -> NSTextField {
@@ -67,8 +98,9 @@ final class BrandDot: NSView {
 final class BrandButton: NSButton {
     enum Style { case primary, link }
     let style: Style
-    /// Underline / text colour of a link button (ink on white, white on the ink thumbnail).
-    var linkColor: NSColor = Brand.onSurface { didSet { restyle() } }
+    /// Underline / text colour of a link button: nil = on-surface text for the appearance (ink on white, white
+    /// in dark mode); the thumbnail sets white. Must be a plain colour (see Brand.onSurfaceText).
+    var linkColor: NSColor? { didSet { restyle() } }
 
     init(_ title: String, style: Style, target: AnyObject?, action: Selector?) {
         self.style = style
@@ -91,8 +123,7 @@ final class BrandButton: NSButton {
     }
 
     private func restyle() {
-        var color = NSColor.white
-        if style == .link { effectiveAppearance.performAsCurrentDrawingAppearance { color = Brand.fixed(linkColor) } }
+        let color = style == .link ? linkColor ?? Brand.onSurfaceText(effectiveAppearance) : Brand.white
         var attrs: [NSAttributedString.Key: Any] = [.font: Brand.ui(13, .semibold), .foregroundColor: color]
         if style == .link { attrs[.underlineStyle] = NSUnderlineStyle.thick.rawValue; attrs[.underlineColor] = color }
         attributedTitle = NSAttributedString(string: title, attributes: attrs)
@@ -158,7 +189,7 @@ final class ToolButton: NSButton {
             tinted.draw(in: NSRect(x: (bounds.width - s.width) / 2, y: (bounds.height - s.height) / 2, width: s.width, height: s.height))
         }
         if let key {
-            let attrs: [NSAttributedString.Key: Any] = [.font: Brand.mono(8, .medium), .foregroundColor: isOn ? NSColor.white : Brand.fixed(Brand.onSurfaceMuted)]
+            let attrs: [NSAttributedString.Key: Any] = [.font: Brand.mono(8, .medium), .foregroundColor: isOn ? Brand.white : Brand.onSurfaceMutedText(effectiveAppearance)]
             let k = NSAttributedString(string: key.uppercased(), attributes: attrs)
             let s = k.size()
             k.draw(at: NSPoint(x: bounds.width - s.width - 3, y: isFlipped ? bounds.height - s.height - 1 : 1))
