@@ -218,7 +218,7 @@ struct Mark {
         case .arrow(let a, let b): return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
         case .rect(let r), .ellipse(let r), .highlight(let r), .pixelate(let r), .blur(let r): return r
         case .text(let at, let s):
-            let size = (s as NSString).size(withAttributes: [.font: NSFont.boldSystemFont(ofSize: fontSize)])
+            let size = (s as NSString).size(withAttributes: [.font: Brand.bold(fontSize)])
             return CGRect(origin: at, size: size)
         case .number(let center, let n):
             return EditorCanvas.badge(n, at: center, size: fontSize).rect
@@ -390,7 +390,7 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
     /// Size follows the text size (Mark.fontSize: Thin/Medium/Thick × scale); digits are monospaced and bold.
     nonisolated static func badge(_ n: Int, at center: CGPoint, size: CGFloat)
         -> (rect: CGRect, text: String, font: NSFont, textWidth: CGFloat, baseline: CGFloat) {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: size * 0.72, weight: .bold)
+        let font = Brand.monoDigits(size * 0.72, .bold)
         let text = String(n)
         let textWidth = (text as NSString).size(withAttributes: [.font: font]).width
         let height = ceil(font.pointSize * 1.6)
@@ -466,7 +466,7 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
             shadow.shadowBlurRadius = 3 * m.scale
             shadow.shadowOffset = NSSize(width: 0, height: -m.scale)
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.boldSystemFont(ofSize: m.fontSize),
+                .font: Brand.bold(m.fontSize),
                 .foregroundColor: m.color,
                 .shadow: shadow,
             ]
@@ -859,14 +859,14 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
         ceil(size * 1.4) + CGFloat(max(0, lines - 1)) * lineHeight(size)
     }
     nonisolated static func lineCount(_ s: String) -> Int { s.split(separator: "\n", omittingEmptySubsequences: false).count }
-    nonisolated static func lineHeight(_ size: CGFloat) -> CGFloat { NSLayoutManager().defaultLineHeight(for: .boldSystemFont(ofSize: size)) }
+    nonisolated static func lineHeight(_ size: CGFloat) -> CGFloat { NSLayoutManager().defaultLineHeight(for: Brand.bold(size)) }
 
     private func openTextField(text: String, at origin: CGPoint) {
         let size = textSize
         let h = Self.fieldHeight(size, lines: Self.lineCount(text))
         let field = NSTextField(frame: NSRect(x: origin.x, y: origin.y, width: max(120, size * 6), height: h))
         field.stringValue = text
-        field.font = NSFont.boldSystemFont(ofSize: size)
+        field.font = Brand.bold(size)
         field.textColor = color
         field.isBordered = false
         field.drawsBackground = false
@@ -903,7 +903,7 @@ final class EditorCanvas: NSView, NSTextFieldDelegate {
     private func styleTextField() {
         guard let field = textField else { return }
         field.textColor = color
-        field.font = NSFont.boldSystemFont(ofSize: textSize)
+        field.font = Brand.bold(textSize)
         fitTextField()
     }
 
@@ -1586,7 +1586,7 @@ final class EditorWindow: NSWindow {
     private func titleRect() -> NSRect {
         let layout = contentLayoutRect
         let barHeight = frame.height - layout.maxY
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.titleBarFont(ofSize: 0)]
+        let attrs: [NSAttributedString.Key: Any] = [.font: Brand.titleBar]
         let textWidth = (title as NSString).size(withAttributes: attrs).width
         let width = min(frame.width - 160, textWidth + (representedURL == nil ? 16 : 40))
         return NSRect(x: (frame.width - width) / 2, y: layout.maxY, width: width, height: barHeight)

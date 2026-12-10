@@ -217,7 +217,7 @@ final class ShortcutRecorder: NSButton {
         let none = Settings.shortcut(for: item) == nil
         let attrs: [NSAttributedString.Key: Any] = [
             .font: recording ? Brand.ui(12) : Brand.mono(12, .medium),
-            .foregroundColor: Brand.fixed(recording ? Brand.accent : none ? Brand.onSurfaceMuted : Brand.onSurface),
+            .foregroundColor: recording ? Brand.accent : none ? Brand.onSurfaceMutedText(effectiveAppearance) : Brand.onSurfaceText(effectiveAppearance),
         ]
         let t = NSAttributedString(string: title, attributes: attrs)
         let size = t.size()
@@ -337,7 +337,7 @@ final class ShortcutsWindow: NSObject, NSWindowDelegate {
         grid.columnSpacing = 10
 
         message.textColor = .secondaryLabelColor
-        message.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        message.font = Brand.ui(NSFont.smallSystemFontSize)
         message.preferredMaxLayoutWidth = 420
         let stack = NSStackView(views: [grid, message])
         stack.orientation = .vertical

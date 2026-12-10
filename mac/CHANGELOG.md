@@ -1,5 +1,11 @@
 # Slyy Shot changelog (formerly Slyy Snap)
 
+## 2.9.1
+
+- Fixed: Slyy Shot could quit now and then while an editor was open (drawing the toolbar's key
+  letters; seen in 2.7.0 and 2.9.0). The cause was a font made anew on every redraw; fonts are now
+  made once and reused. 2.7.1 had fixed the text colour, which made the crash rarer but not gone.
+
 ## 2.9.0
 
 - Editor: new Line tool (key L), a straight line without a head; moves, recolours and resizes by
